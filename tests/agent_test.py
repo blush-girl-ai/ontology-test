@@ -6,7 +6,8 @@
 - A2 工具调用按 call_id 正确配对，且带耗时；
 - A3 回答确实来自本体数据（设备数 = 本体里 Equipment 子类的实例数）；
 - A4 trace 落盘（含事件序列与 span 摘要）；
-- A5 不使用 set_tracing_disabled（否则本地 processor 收不到回调，且默认 exporter 会 401）。
+- A5 不使用 set_tracing_disabled（否则本地 processor 收不到回调，且默认 exporter 会 401）；
+- A6 HTTP 层不变量：客户端收到 run_end 时 trace 已经在盘上（无落盘竞态）。
 
 前置条件（缺任一项则 SKIP 而不是 FAIL）：
 - DeepSeek API key（DEEPSEEK_API_KEY / AI_OPENAI_API_KEY / OPENAI_API_KEY）；
@@ -152,6 +153,52 @@ async def main() -> None:
             pass
         spans = agent.span_processor.drain()
         check("A5 本地 span processor 收到回调", len(spans) > 0, f"{len(spans)} 个 span")
+
+        # ---- A6 HTTP 层不变量：客户端收到 run_end 时，trace 已经在盘上 ----
+        # 回归用例：曾经 trace 落盘发生在 SSE 流关闭之后（finally 块），
+        # 导致「刚结束就查 /api/traces」查不到本次运行的竞态。
+        # 断言方式是**收到 run_end 帧的那一刻**直接查文件 —— 不等流结束、
+        # 不轮询、不 sleep，否则测不出这个竞态。
+        from starlette.testclient import TestClient
+
+        from mes_agent.app import create_app
+
+        http_app = create_app(cfg)
+        http_run_id = ""
+        trace_ready_at_run_end = False
+        http_status = 0
+        with TestClient(http_app) as client:
+            with client.stream(
+                "POST", "/api/chat", json={"question": "厂里有哪些设备？"}
+            ) as resp:
+                http_status = resp.status_code
+                for line in resp.iter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    frame = json.loads(line[6:])
+                    kind = frame.get("type")
+                    if kind == "run_start":
+                        http_run_id = frame.get("data", {}).get("run_id", "")
+                    elif kind == "run_end":
+                        # 关键断言点：此刻就查盘上，不做任何等待
+                        trace_ready_at_run_end = bool(http_run_id) and TraceWriter(
+                            cfg.traces_dir
+                        ).path_for(http_run_id).is_file()
+        check("A6 HTTP POST /api/chat 返回 SSE", http_status == 200, f"status={http_status}")
+        check(
+            "A6 收到 run_end 时 trace 已落盘（无竞态）",
+            trace_ready_at_run_end,
+            f"run_id={http_run_id}",
+        )
+        if trace_ready_at_run_end:
+            saved = TraceWriter(cfg.traces_dir).read_run(http_run_id) or {}
+            saved_events = saved.get("events") or []
+            check(
+                "A6 落盘 trace 含 run_end 与最终回答",
+                any(e.get("type") == "run_end" for e in saved_events)
+                and bool(saved.get("answer")),
+                f"events={len(saved_events)} answer_len={len(saved.get('answer') or '')}",
+            )
     finally:
         await agent.stop()
 

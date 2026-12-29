@@ -93,6 +93,25 @@ def create_app(config: Config) -> Starlette:
             events: list[AgentEvent] = []
             answer = ""
             run_id = ""
+            persisted = False
+
+            def persist() -> None:
+                """把本轮运行落盘为 trace。幂等 —— 只写一次。
+
+                实测 `run_end` 产出时 SDK span 已全部导出完毕（drain 后再取为 0），
+                因此可以安全地在推 `run_end` 之前落盘。
+                """
+                nonlocal persisted
+                if persisted or not run_id:
+                    return
+                persisted = True
+                trace_writer.write(
+                    run_id,
+                    events,
+                    answer=answer,
+                    spans=agent.span_processor.drain(),
+                )
+
             # 本地单用户工具：跑之前把上一轮残留的 span 清掉，避免跨轮混入。
             agent.span_processor.drain()
             try:
@@ -102,28 +121,21 @@ def create_app(config: Config) -> Starlette:
                         run_id = str(event.data.get("run_id", ""))
                     elif event.type == "run_end":
                         answer = str(event.data.get("answer", ""))
+                        # 先落盘再推 run_end：保证客户端收到 run_end 时 trace 已在盘上，
+                        # 消除「刚结束就查 /api/traces 查不到本次运行」的竞态。
+                        persist()
                     yield _sse_payload(event)
             except Exception as exc:  # noqa: BLE001 — 兜底：不让连接裸断
-                yield {
-                    "event": "error",
-                    "data": json.dumps(
-                        {
-                            "type": "error",
-                            "seq": len(events) + 1,
-                            "at_ms": 0,
-                            "data": {"message": f"{type(exc).__name__}: {exc}"},
-                        },
-                        ensure_ascii=False,
-                    ),
-                }
+                error_event = AgentEvent(
+                    type="error",
+                    seq=len(events) + 1,
+                    at_ms=0,
+                    data={"message": f"{type(exc).__name__}: {exc}"},
+                )
+                events.append(error_event)  # 失败也要留痕进 trace
+                yield _sse_payload(error_event)
             finally:
-                if run_id:
-                    trace_writer.write(
-                        run_id,
-                        events,
-                        answer=answer,
-                        spans=agent.span_processor.drain(),
-                    )
+                persist()
 
         return EventSourceResponse(event_stream(), media_type="text/event-stream")
 

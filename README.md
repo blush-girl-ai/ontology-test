@@ -8,6 +8,25 @@
 > 设计依据与取舍见 `docs/03-方案-PG收口版.md`；可行性与商用结论见 `docs/02-架构评审-可行性与商用.md`；
 > 代码实现讲解见 `docs/04-代码实现讲解.md`。
 
+> ## ★ MES 本体 Agent（DeepSeek 驱动 + 可观测前端）
+>
+> 在上面的收口接口之上，**已有一个可运行的本体问答 Agent**：本地起一个服务、浏览器提问、
+> 实时看运行状态与每一次工具调用（工具名 / 入参 / 出参 / 耗时），运行留痕落盘为 JSON。
+>
+> ```powershell
+> docker compose up -d
+> .\.venv\Scripts\python.exe -m mes_ontology.loader     # 灌库
+> .\.venv\Scripts\python.exe -m pip install -e .[agent]   # Agent 依赖
+> $env:AI_OPENAI_API_KEY = 'sk-...'                      # 密钥只从环境变量读
+> .\.venv\Scripts\python.exe -m mes_agent.app            # → http://127.0.0.1:8000/
+> ```
+>
+> Agent **不自己写 SQL、不自己解析 TTL**：它经由上面那 9 个只读 MCP 工具访问本体数据，
+> 因此"本体建模 → PostgreSQL → 自然语言转换"这条链是唯一事实来源。
+>
+> - 使用文档：`docs/06-Agent交付使用文档.md`
+> - 方案 + 反手搓审计全记录：`docs/05-Agent方案与交付.md`
+
 ---
 
 ## 1. 数据层：两条通路，同一份数据
@@ -252,7 +271,8 @@ docker compose down -v     # 停并删卷（会丢数据，需重新灌库）
    投产前必须换成环境变量注入。
 10. **Ontop 镜像构建需要外网**：JDBC 驱动在构建期从 Maven Central 下载（内网/离线环境构建会失败）。
     离线场景需改用内网制品源，或把驱动预置进本地镜像。
-11. 本步**不做**：RAG/向量检索、数据权限（ABAC/RBAC）、Agent Trace、本体编辑（接口只读）。
+11. 本步**不做**：RAG/向量检索、数据权限（ABAC/RBAC）、本体编辑（接口只读）。
+    （Agent Trace 已由 `mes_agent/` 补齐：运行事件实时推送 + 落盘 JSON，见 `docs/06-Agent交付使用文档.md`）
 
 ---
 
