@@ -1,0 +1,6 @@
+# 生成物与 CI 配置统一 LF：
+# 本机 autocrlf=true 时，Windows 工作区会被转成 CRLF，导致生成器每次跑完都报
+# "LF will be replaced by CRLF" 且在 Linux CI 上与仓库内容对不上。
+docker/ontop/*.ttl text eol=lf
+docker/ontop/*.obda text eol=lf
+.github/workflows/*.yml text eol=lf
