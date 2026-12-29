@@ -22,6 +22,20 @@ from mes_ontology import store
 
 RESULTS: list[tuple[str, bool, str]] = []
 
+# 回归护栏用：只沿非 rdf:type 边能到达的节点集合（与 graph_view 的遍历口径一致）
+SQL_REACH_NO_TYPE = """
+    WITH RECURSIVE reach(node, depth) AS (
+        SELECT %s::text, 0
+        UNION
+        SELECT CASE WHEN e.s = r.node THEN e.o ELSE e.s END, r.depth + 1
+        FROM reach r
+        JOIN triples e ON (e.s = r.node OR e.o = r.node)
+        WHERE r.depth < %s AND e.o_kind = 'uri' AND e.p <> %s
+    )
+    SELECT DISTINCT node FROM reach
+    WHERE node NOT LIKE %s AND node NOT LIKE %s
+"""
+
 
 def check(name: str, ok: object, detail: str = "") -> None:
     RESULTS.append((name, bool(ok), detail))
@@ -63,7 +77,7 @@ async def main() -> None:
 
         # ---- T0 授权时序：compose 首启 + loader 之后，只读角色能读 ----
         r = await call(client, "readonly_sql", {"sql": "SELECT count(*) FROM triples"})
-        check("T0 只读角色可读 triples（810 行）", r.get("rows") == [[810]], str(r.get("rows")))
+        check("T0 只读角色可读 triples（963 行）", r.get("rows") == [[963]], str(r.get("rows")))
 
         # ---- T9 角色级默认值 ----
         r = await call(client, "readonly_sql", {"sql": "SHOW statement_timeout"})
@@ -72,8 +86,8 @@ async def main() -> None:
         # ---- T1 schema_overview ----
         r = await call(client, "schema_overview")
         check(
-            "T1 类 38 / 属性 47",
-            r.get("class_count") == 38 and r.get("property_count") == 47,
+            "T1 类 39 / 属性 50",
+            r.get("class_count") == 39 and r.get("property_count") == 50,
             f"{r.get('class_count')} / {r.get('property_count')}",
         )
         check(
@@ -182,9 +196,9 @@ async def main() -> None:
         )
         r2 = await call(client, "graph_view", {"identifier": "CELL-LOT-2612-A02", "depth": 2})
         check(
-            "T5 depth=2 = 36 节点 / 66 边且未截断（与方案 §3.5 口径一致）",
-            r2.get("node_count") == 36
-            and r2.get("edge_count") == 66
+            "T5 depth=2 = 40 节点 / 78 边且未截断（遍历口径与取边口径一致）",
+            r2.get("node_count") == 40
+            and r2.get("edge_count") == 78
             and r2.get("truncated") is False,
             f"nodes={r2.get('node_count')} edges={r2.get('edge_count')} truncated={r2.get('truncated')}",
         )
@@ -205,6 +219,22 @@ async def main() -> None:
         )
         r = await call(client, "graph_view", {"identifier": "CELL-LOT-2612-A02", "depth": 4})
         check("T5 depth>3 被拒", r.get("error") == "depth_out_of_range", str(r.get("error")))
+        # 回归护栏：图里的每个节点都必须能沿**非 rdf:type 边**从根走到。
+        # 若遍历口径又混进 rdf:type，「枢纽类」（如 owl:NamedIndividual）会把
+        # 全部实例带进图里（实测旧口径 d2 有 49 个节点只能靠 type 边走到）。
+        reach = {
+            row[0]
+            for row in store.run_query(
+                SQL_REACH_NO_TYPE,
+                (r2.get("root"), 2, store.RDF_TYPE, store.VOCAB_LIKE[0], store.VOCAB_LIKE[1]),
+            ).rows
+        }
+        unreachable = sorted(i for i in ids if i not in reach)
+        check(
+            "T5 图中节点均可沿非 type 边到达（不得经枢纽类带入）",
+            not unreachable,
+            f"越界节点 {len(unreachable)} 个：{[i.rsplit('/', 1)[-1] for i in unreachable[:5]]}",
+        )
 
         # ---- T6 写安全 ----
         # 结构层：直接查权限位，证明护栏来自角色授权与 REVOKE TEMP，而不是只读事务
@@ -337,11 +367,11 @@ async def main() -> None:
         r = await call(
             client, "readonly_sql", {"sql": "SELECT count(*) FROM triples WHERE o_lang = 'zh'"}
         )
-        check("T11 o_lang='zh' 181 行", r.get("rows") == [[181]], str(r.get("rows")))
+        check("T11 o_lang='zh' 194 行", r.get("rows") == [[194]], str(r.get("rows")))
         r = await call(
             client, "readonly_sql", {"sql": "SELECT count(*) FROM triples WHERE o_datatype <> ''"}
         )
-        check("T11 o_datatype 非空 93 行", r.get("rows") == [[93]], str(r.get("rows")))
+        check("T11 o_datatype 非空 101 行", r.get("rows") == [[101]], str(r.get("rows")))
         r = await call(
             client,
             "readonly_sql",
@@ -351,11 +381,11 @@ async def main() -> None:
             },
         )
         check(
-            "T11 datatype 分布精确匹配 decimal 38 / dateTime 38 / integer 17",
+            "T11 datatype 分布精确匹配 decimal 46 / dateTime 38 / integer 17",
             r.get("rows")
             == [
                 ["http://www.w3.org/2001/XMLSchema#dateTime", 38],
-                ["http://www.w3.org/2001/XMLSchema#decimal", 38],
+                ["http://www.w3.org/2001/XMLSchema#decimal", 46],
                 ["http://www.w3.org/2001/XMLSchema#integer", 17],
             ],
             str(r.get("rows")),

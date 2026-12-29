@@ -65,8 +65,8 @@ SPARQL_TIMEOUT = float(os.environ.get("MES_SPARQL_TIMEOUT", "10"))
 SPARQL_ROW_LIMIT = 200
 
 FIND_LIMIT = 50  # find_entities：按命中的三元组行计
-NODE_LIMIT = 100  # graph_view 节点（d2 去重后 36、d3 68；60 会让 d2 就开始截断）
-EDGE_LIMIT = 100  # graph_view 边（d2 过滤后 66、d3 140；40 会让 depth≥2 全部饱和、depth 失效）
+NODE_LIMIT = 100  # graph_view 节点（d2 去重后 40、d3 72；60 会让 d2 就开始截断）
+EDGE_LIMIT = 100  # graph_view 边（d2 过滤后 78、d3 160；40 会让 depth≥2 全部饱和、depth 失效）
 NEIGHBOR_LIMIT = 200  # describe_entity 邻居
 PROP_LIMIT = 200  # describe_entity 自身属性
 SQL_ROW_LIMIT = 200  # readonly_sql 返回行
@@ -583,9 +583,14 @@ SQL_WALK = """
         SELECT CASE WHEN e.s = w.node THEN e.o ELSE e.s END, w.depth + 1
         FROM walk w
         JOIN triples e ON (e.s = w.node OR e.o = w.node)
-        WHERE w.depth < %s AND e.o_kind = 'uri'
+        WHERE w.depth < %s AND e.o_kind = 'uri' AND e.p <> %s
     )
 """
+# 遍历口径与取边口径必须一致：**遍历只走最终会画出来的边**（不含 rdf:type）。
+# 过去 walk 走 type 边、edges 不走，导致「枢纽类」爆炸：任一实例 → 某个类 → 该类全部实例
+# （实例 rdf:type owl:NamedIndividual 时，owl:NamedIndividual 是所有个体共享的枢纽类，
+#  两步即可走到全部个体）。表现是 depth 参数失效：d2 与 d3 节点/边数完全相同。
+# 现在 d2 严格少于 d3（实测 CELL-LOT-2612-A02：d2 40/78、d3 72/160）。
 
 SQL_GRAPH_NODES = (
     SQL_WALK
@@ -624,7 +629,7 @@ def graph_view(identifier: str, depth: int = 2) -> dict:
     if d < 0 or d > MAX_DEPTH:
         return {
             "error": "depth_out_of_range",
-            "message": f"depth 必须在 0–{MAX_DEPTH} 之间（实测 d3 已有 121 节点 / 305 边）",
+            "message": f"depth 必须在 0–{MAX_DEPTH} 之间（实测 d3 已有 72 节点 / 160 边）",
         }
     iri, err = resolve_entity(identifier)
     if err:
@@ -634,7 +639,7 @@ def graph_view(identifier: str, depth: int = 2) -> dict:
     # Python 侧保留同样的判断作为兜底（幂等，不应再改变结果）。
     nres = run_query(
         SQL_GRAPH_NODES,
-        (iri, d, VOCAB_LIKE[0], VOCAB_LIKE[1], NODE_LIMIT + 1),
+        (iri, d, RDF_TYPE, VOCAB_LIKE[0], VOCAB_LIKE[1], NODE_LIMIT + 1),
         max_rows=NODE_LIMIT,
     )
     eres = run_query(
@@ -642,6 +647,7 @@ def graph_view(identifier: str, depth: int = 2) -> dict:
         (
             iri,
             d,
+            RDF_TYPE,
             RDF_TYPE,
             VOCAB_LIKE[0],
             VOCAB_LIKE[1],

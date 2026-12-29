@@ -2,6 +2,7 @@
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 
 # =====================================================================
 # MES 新能源电池测试本体 — SHACL 形状
@@ -95,6 +96,45 @@ mes:QualityInspectionShape a sh:NodeShape ;
     sh:property [
         sh:path mes:inspectedQty ; sh:minCount 1 ; sh:datatype xsd:integer ;
         sh:message "检验单必须有检验数量"@zh
+    ] ;
+    sh:property [
+        sh:path mes:inspectedAgainst ; sh:minCount 1 ; sh:class mes:InspectionStandard ;
+        sh:message "检验单必须引用检验标准（没有判定依据的 PASS/FAIL 不允许入库）"@zh
+    ] .
+
+# 检验标准：判定依据本身也要被约束，否则「标准」会退化成空壳
+mes:InspectionStandardShape a sh:NodeShape ;
+    sh:targetClass mes:InspectionStandard ;
+    rdfs:label "检验标准形状"@zh ;
+    sh:property [
+        sh:path mes:code ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "检验标准必须有标准编号"@zh
+    ] ;
+    sh:property [
+        sh:path mes:name ; sh:minCount 1 ;
+        sh:or ( [ sh:datatype xsd:string ] [ sh:datatype rdf:langString ] ) ;
+        sh:message "检验标准必须有名称"@zh
+    ] ;
+    sh:property [
+        sh:path mes:upperLimit ; sh:minCount 1 ; sh:datatype xsd:decimal ;
+        sh:message "检验标准必须有上限"@zh
+    ] ;
+    sh:property [
+        sh:path mes:lowerLimit ; sh:minCount 1 ; sh:datatype xsd:decimal ;
+        sh:message "检验标准必须有下限"@zh
+    ] ;
+    sh:property [
+        sh:path mes:unit ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "检验标准必须有单位"@zh
+    ] ;
+    sh:property [
+        sh:path mes:judgementMethod ; sh:minCount 1 ;
+        sh:or ( [ sh:datatype xsd:string ] [ sh:datatype rdf:langString ] ) ;
+        sh:message "检验标准必须写明判定方式"@zh
+    ] ;
+    sh:property [
+        sh:path mes:appliesToProduct ; sh:minCount 1 ; sh:class mes:Product ;
+        sh:message "检验标准必须指定适用产品"@zh
     ] .
 
 mes:DefectShape a sh:NodeShape ;

@@ -89,6 +89,11 @@ mes:Winder a owl:Class ;
     rdfs:label "卷绕机"@zh ;
     rdfs:subClassOf mes:Equipment .
 
+mes:appliesToProduct a owl:ObjectProperty ;
+    rdfs:label "适用产品"@zh ;
+    rdfs:domain mes:InspectionStandard ;
+    rdfs:range mes:Product .
+
 mes:causedByEquipment a owl:ObjectProperty ;
     rdfs:label "归因设备"@zh ;
     rdfs:domain mes:Defect ;
@@ -198,6 +203,11 @@ mes:inWorkOrder a owl:ObjectProperty ;
     rdfs:domain mes:OperationRecord ;
     rdfs:range mes:WorkOrder .
 
+mes:inspectedAgainst a owl:ObjectProperty ;
+    rdfs:label "检验依据"@zh ;
+    rdfs:domain mes:QualityInspection ;
+    rdfs:range mes:InspectionStandard .
+
 mes:inspectedBy a owl:ObjectProperty ;
     rdfs:label "检验员"@zh ;
     rdfs:domain mes:QualityInspection ;
@@ -210,6 +220,10 @@ mes:inspectedQty a owl:DatatypeProperty ;
 mes:inspectionTime a owl:DatatypeProperty ;
     rdfs:label "检验时间"@zh ;
     rdfs:range xsd:dateTime .
+
+mes:judgementMethod a owl:DatatypeProperty ;
+    rdfs:label "判定方式"@zh ;
+    rdfs:range xsd:string .
 
 mes:lotNo a owl:DatatypeProperty ;
     rdfs:label "批次号"@zh ;
@@ -302,6 +316,8 @@ mes:value a owl:DatatypeProperty ;
     rdfs:label "参数值"@zh ;
     rdfs:range xsd:decimal .
 
+dcterms:title a owl:AnnotationProperty .
+
 mes:Alarm a owl:Class ;
     rdfs:label "设备告警"@zh ;
     rdfs:comment "设备运行期间产生的告警。"@zh .
@@ -313,6 +329,10 @@ mes:Factory a owl:Class ;
 mes:ProcessParameter a owl:Class ;
     rdfs:label "工艺参数"@zh ;
     rdfs:comment "工序执行时采集的工艺参数，含上下限。"@zh .
+
+mes:InspectionStandard a owl:Class ;
+    rdfs:label "检验标准"@zh ;
+    rdfs:comment "检验的判定依据：检验项、标准上下限与单位、适用产品、判定方式。"@zh .
 
 mes:Operator a owl:Class ;
     rdfs:label "人员"@zh ;
@@ -334,10 +354,6 @@ mes:MaterialLot a owl:Class ;
     rdfs:label "物料批次"@zh ;
     rdfs:comment "物料的来料批次，追溯的上游端。"@zh .
 
-mes:QualityInspection a owl:Class ;
-    rdfs:label "质量检验"@zh ;
-    rdfs:comment "对产品批次的质量检验单。"@zh .
-
 mes:Operation a owl:Class ;
     rdfs:label "工序"@zh ;
     rdfs:comment "工艺路线中的一道工序。"@zh .
@@ -349,6 +365,10 @@ mes:ProductLot a owl:Class ;
 mes:ProductionLine a owl:Class ;
     rdfs:label "产线"@zh ;
     rdfs:comment "车间下的生产线。"@zh .
+
+mes:QualityInspection a owl:Class ;
+    rdfs:label "质量检验"@zh ;
+    rdfs:comment "对产品批次的质量检验单。"@zh .
 
 mes:OperationRecord a owl:Class ;
     rdfs:label "工序执行记录"@zh ;

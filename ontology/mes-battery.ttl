@@ -1,569 +1,1545 @@
-@prefix mes:    <http://example.org/mes-battery#> .
-@prefix mesd:   <http://example.org/mes-battery/data/> .
-@prefix owl:    <http://www.w3.org/2002/07/owl#> .
-@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix : <http://example.org/mes-battery#> .
+@prefix mes: <http://example.org/mes-battery#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xml: <http://www.w3.org/XML/1998/namespace> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix mesd: <http://example.org/mes-battery/data/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@base <http://example.org/mes-battery> .
 
-# =====================================================================
-# MES 新能源电池测试本体（Demo 用，数据为虚构）
-# 词汇前缀 mes:  实例前缀 mesd:
-# =====================================================================
-
-<http://example.org/mes-battery>
-    a owl:Ontology ;
-    dcterms:title "MES 新能源电池测试本体"@zh ;
-    owl:versionInfo "0.1.0" ;
-    rdfs:comment "用于验证 Agent 接入本体可行性的最小完整本体：覆盖工厂-产线-工位-设备、工单-工序记录-工艺参数、物料批次-产品批次-检验-缺陷-告警三条主线。数据全部为虚构。"@zh .
-
-# ---------------------------------------------------------------------
-# 类（TBox）
-# ---------------------------------------------------------------------
-
-mes:Factory a owl:Class ;
-    rdfs:label "工厂"@zh ;
-    rdfs:comment "生产基地。"@zh .
-
-mes:Workshop a owl:Class ;
-    rdfs:label "车间"@zh ;
-    rdfs:comment "工厂下的生产车间。"@zh .
-
-mes:ProductionLine a owl:Class ;
-    rdfs:label "产线"@zh ;
-    rdfs:comment "车间下的生产线。"@zh .
-
-mes:WorkStation a owl:Class ;
-    rdfs:label "工位"@zh ;
-    rdfs:comment "产线上的工位，设备安装在此。"@zh .
-
-mes:Equipment a owl:Class ;
-    rdfs:label "设备"@zh ;
-    rdfs:comment "生产设备。"@zh .
-
-mes:Coater a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "涂布机"@zh .
-mes:Roller a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "辊压机"@zh .
-mes:Slitter a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "分切机"@zh .
-mes:Winder a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "卷绕机"@zh .
-mes:ElectrolyteFiller a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "注液机"@zh .
-mes:FormationCabinet a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "化成分容柜"@zh .
-mes:CellTester a owl:Class ; rdfs:subClassOf mes:Equipment ; rdfs:label "电芯测试柜"@zh .
-
-mes:Material a owl:Class ;
-    rdfs:label "物料"@zh ;
-    rdfs:comment "生产消耗的物料定义。"@zh .
-
-mes:Slurry a owl:Class ; rdfs:subClassOf mes:Material ; rdfs:label "浆料"@zh .
-mes:ElectrodeSheet a owl:Class ; rdfs:subClassOf mes:Material ; rdfs:label "极片"@zh .
-mes:Separator a owl:Class ; rdfs:subClassOf mes:Material ; rdfs:label "隔膜"@zh .
-mes:Electrolyte a owl:Class ; rdfs:subClassOf mes:Material ; rdfs:label "电解液"@zh .
-mes:JellyRoll a owl:Class ; rdfs:subClassOf mes:Material ; rdfs:label "卷芯"@zh .
-
-mes:MaterialLot a owl:Class ;
-    rdfs:label "物料批次"@zh ;
-    rdfs:comment "物料的来料批次，追溯的上游端。"@zh .
-
-mes:Product a owl:Class ;
-    rdfs:label "产品"@zh ;
-    rdfs:comment "产品定义（不是批次）。"@zh .
-
-mes:Cell a owl:Class ; rdfs:subClassOf mes:Product ; rdfs:label "电芯"@zh .
-mes:Module a owl:Class ; rdfs:subClassOf mes:Product ; rdfs:label "模组"@zh .
-mes:Pack a owl:Class ; rdfs:subClassOf mes:Product ; rdfs:label "电池包"@zh .
-
-mes:ProductLot a owl:Class ;
-    rdfs:label "产品批次"@zh ;
-    rdfs:comment "生产出来的产品批次，追溯的下游端。"@zh .
-
-mes:ProcessRoute a owl:Class ;
-    rdfs:label "工艺路线"@zh ;
-    rdfs:comment "某产品适用的工序序列。"@zh .
-
-mes:Operation a owl:Class ;
-    rdfs:label "工序"@zh ;
-    rdfs:comment "工艺路线中的一道工序。"@zh .
-
-mes:WorkOrder a owl:Class ;
-    rdfs:label "工单"@zh ;
-    rdfs:comment "生产工单，关联产品、产线与产出批次。"@zh .
-
-mes:OperationRecord a owl:Class ;
-    rdfs:label "工序执行记录"@zh ;
-    rdfs:comment "MES 报工事实：某工单在某设备上执行某工序的记录，含参数与人员。"@zh .
-
-mes:ProcessParameter a owl:Class ;
-    rdfs:label "工艺参数"@zh ;
-    rdfs:comment "工序执行时采集的工艺参数，含上下限。"@zh .
-
-mes:QualityInspection a owl:Class ;
-    rdfs:label "质量检验"@zh ;
-    rdfs:comment "对产品批次的质量检验单。"@zh .
-
-mes:Defect a owl:Class ;
-    rdfs:label "缺陷"@zh ;
-    rdfs:comment "检验发现的缺陷。"@zh .
-
-mes:CoatingScratch a owl:Class ; rdfs:subClassOf mes:Defect ; rdfs:label "涂布划痕"@zh .
-mes:ThicknessOutOfSpec a owl:Class ; rdfs:subClassOf mes:Defect ; rdfs:label "厚度超差"@zh .
-mes:LowCapacity a owl:Class ; rdfs:subClassOf mes:Defect ; rdfs:label "容量偏低"@zh .
-mes:OCVAbnormal a owl:Class ; rdfs:subClassOf mes:Defect ; rdfs:label "OCV 异常"@zh .
-mes:ElectrolyteLeakage a owl:Class ; rdfs:subClassOf mes:Defect ; rdfs:label "漏液"@zh .
-
-mes:Alarm a owl:Class ;
-    rdfs:label "设备告警"@zh ;
-    rdfs:comment "设备运行期间产生的告警。"@zh .
-
-mes:Operator a owl:Class ;
-    rdfs:label "人员"@zh ;
-    rdfs:comment "操作工或检验员。"@zh .
-
-# ---------------------------------------------------------------------
-# 对象属性
-# ---------------------------------------------------------------------
-
-mes:hasWorkshop a owl:ObjectProperty ; rdfs:label "下辖车间"@zh ;
-    rdfs:domain mes:Factory ; rdfs:range mes:Workshop .
-mes:hasLine a owl:ObjectProperty ; rdfs:label "下辖产线"@zh ;
-    rdfs:domain mes:Workshop ; rdfs:range mes:ProductionLine .
-mes:hasStation a owl:ObjectProperty ; rdfs:label "下辖工位"@zh ;
-    rdfs:domain mes:ProductionLine ; rdfs:range mes:WorkStation .
-mes:hasEquipment a owl:ObjectProperty ; rdfs:label "安装设备"@zh ;
-    rdfs:domain mes:WorkStation ; rdfs:range mes:Equipment .
-
-mes:hasRoute a owl:ObjectProperty ; rdfs:label "适用工艺路线"@zh ;
-    rdfs:domain mes:Product ; rdfs:range mes:ProcessRoute .
-mes:hasOperation a owl:ObjectProperty ; rdfs:label "包含工序"@zh ;
-    rdfs:domain mes:ProcessRoute ; rdfs:range mes:Operation .
-mes:nextOperation a owl:ObjectProperty ; rdfs:label "下一工序"@zh ;
-    rdfs:domain mes:Operation ; rdfs:range mes:Operation .
-
-mes:forProduct a owl:ObjectProperty ; rdfs:label "生产产品"@zh ;
-    rdfs:domain mes:WorkOrder ; rdfs:range mes:Product .
-mes:producesLot a owl:ObjectProperty ; rdfs:label "产出批次"@zh ;
-    rdfs:domain mes:WorkOrder ; rdfs:range mes:ProductLot .
-mes:consumesLot a owl:ObjectProperty ; rdfs:label "消耗物料批次"@zh ;
-    rdfs:domain mes:WorkOrder ; rdfs:range mes:MaterialLot .
-mes:executedOnLine a owl:ObjectProperty ; rdfs:label "执行产线"@zh ;
-    rdfs:domain mes:WorkOrder ; rdfs:range mes:ProductionLine .
-
-mes:lotOfMaterial a owl:ObjectProperty ; rdfs:label "所属物料"@zh ;
-    rdfs:domain mes:MaterialLot ; rdfs:range mes:Material .
-mes:derivedFromLot a owl:ObjectProperty ; rdfs:label "源自物料批次"@zh ;
-    rdfs:domain mes:ProductLot ; rdfs:range mes:MaterialLot .
-mes:producedOnLine a owl:ObjectProperty ; rdfs:label "生产产线"@zh ;
-    rdfs:domain mes:ProductLot ; rdfs:range mes:ProductionLine .
-
-mes:inWorkOrder a owl:ObjectProperty ; rdfs:label "所属工单"@zh ;
-    rdfs:domain mes:OperationRecord ; rdfs:range mes:WorkOrder .
-mes:ofOperation a owl:ObjectProperty ; rdfs:label "对应工序"@zh ;
-    rdfs:domain mes:OperationRecord ; rdfs:range mes:Operation .
-mes:onEquipment a owl:ObjectProperty ; rdfs:label "执行设备"@zh ;
-    rdfs:domain mes:OperationRecord ; rdfs:range mes:Equipment .
-mes:hasParameter a owl:ObjectProperty ; rdfs:label "采集参数"@zh ;
-    rdfs:domain mes:OperationRecord ; rdfs:range mes:ProcessParameter .
-mes:operatedBy a owl:ObjectProperty ; rdfs:label "操作人员"@zh ;
-    rdfs:domain mes:OperationRecord ; rdfs:range mes:Operator .
-
-mes:hasInspection a owl:ObjectProperty ; rdfs:label "检验单"@zh ;
-    rdfs:domain mes:ProductLot ; rdfs:range mes:QualityInspection .
-mes:hasDefect a owl:ObjectProperty ; rdfs:label "发现缺陷"@zh ;
-    rdfs:domain mes:QualityInspection ; rdfs:range mes:Defect .
-mes:causedByEquipment a owl:ObjectProperty ; rdfs:label "归因设备"@zh ;
-    rdfs:domain mes:Defect ; rdfs:range mes:Equipment .
-mes:hasAlarm a owl:ObjectProperty ; rdfs:label "产生告警"@zh ;
-    rdfs:domain mes:Equipment ; rdfs:range mes:Alarm .
-mes:inspectedBy a owl:ObjectProperty ; rdfs:label "检验员"@zh ;
-    rdfs:domain mes:QualityInspection ; rdfs:range mes:Operator .
-mes:hasComponent a owl:ObjectProperty ; rdfs:label "包含组件"@zh ;
-    rdfs:domain mes:Product ; rdfs:range mes:Product .
-
-# ---------------------------------------------------------------------
-# 数据属性
-# ---------------------------------------------------------------------
-
-mes:code a owl:DatatypeProperty ; rdfs:label "编码"@zh ; rdfs:range xsd:string .
-mes:name a owl:DatatypeProperty ; rdfs:label "名称"@zh ; rdfs:range xsd:string .
-mes:status a owl:DatatypeProperty ; rdfs:label "状态"@zh ; rdfs:range xsd:string .
-mes:lotNo a owl:DatatypeProperty ; rdfs:label "批次号"@zh ; rdfs:range xsd:string .
-mes:result a owl:DatatypeProperty ; rdfs:label "检验结论"@zh ; rdfs:range xsd:string .
-mes:severity a owl:DatatypeProperty ; rdfs:label "严重度"@zh ; rdfs:range xsd:string .
-mes:message a owl:DatatypeProperty ; rdfs:label "描述信息"@zh ; rdfs:range xsd:string .
-mes:unit a owl:DatatypeProperty ; rdfs:label "单位"@zh ; rdfs:range xsd:string .
-mes:chemistry a owl:DatatypeProperty ; rdfs:label "化学体系"@zh ; rdfs:range xsd:string .
-
-mes:plannedQty a owl:DatatypeProperty ; rdfs:label "计划数量"@zh ; rdfs:range xsd:integer .
-mes:completedQty a owl:DatatypeProperty ; rdfs:label "完成数量"@zh ; rdfs:range xsd:integer .
-mes:inspectedQty a owl:DatatypeProperty ; rdfs:label "检验数量"@zh ; rdfs:range xsd:integer .
-mes:defectQty a owl:DatatypeProperty ; rdfs:label "不良数量"@zh ; rdfs:range xsd:integer .
-mes:defectCount a owl:DatatypeProperty ; rdfs:label "缺陷件数"@zh ; rdfs:range xsd:integer .
-
-mes:value a owl:DatatypeProperty ; rdfs:label "参数值"@zh ; rdfs:range xsd:decimal .
-mes:lowerLimit a owl:DatatypeProperty ; rdfs:label "下限"@zh ; rdfs:range xsd:decimal .
-mes:upperLimit a owl:DatatypeProperty ; rdfs:label "上限"@zh ; rdfs:range xsd:decimal .
-mes:nominalCapacityAh a owl:DatatypeProperty ; rdfs:label "标称容量(Ah)"@zh ; rdfs:range xsd:decimal .
-mes:nominalVoltageV a owl:DatatypeProperty ; rdfs:label "标称电压(V)"@zh ; rdfs:range xsd:decimal .
-
-mes:startTime a owl:DatatypeProperty ; rdfs:label "开始时间"@zh ; rdfs:range xsd:dateTime .
-mes:endTime a owl:DatatypeProperty ; rdfs:label "结束时间"@zh ; rdfs:range xsd:dateTime .
-mes:inspectionTime a owl:DatatypeProperty ; rdfs:label "检验时间"@zh ; rdfs:range xsd:dateTime .
-
-# =====================================================================
-# 实例（ABox）
-# =====================================================================
-
-# --- 工厂 / 车间 / 产线 / 工位 ---
-
-mesd:Factory-HD01 a mes:Factory ;
-    mes:code "HD01" ; mes:name "华东一号基地"@zh ; mes:status "ACTIVE" ;
-    mes:hasWorkshop mesd:Workshop-CELL01 .
-
-mesd:Workshop-CELL01 a mes:Workshop ;
-    mes:code "WS-CELL01" ; mes:name "电芯一车间"@zh ; mes:status "ACTIVE" ;
-    mes:hasLine mesd:Line-LFP01 , mesd:Line-CYL01 .
-
-mesd:Line-LFP01 a mes:ProductionLine ;
-    mes:code "L-LFP01" ; mes:name "方壳电芯产线"@zh ; mes:status "RUNNING" ;
-    mes:hasStation mesd:ST-COAT , mesd:ST-ROLL , mesd:ST-SLIT , mesd:ST-WIND ,
-                   mesd:ST-FILL , mesd:ST-FORM , mesd:ST-TEST .
-
-mesd:Line-CYL01 a mes:ProductionLine ;
-    mes:code "L-CYL01" ; mes:name "圆柱电芯产线"@zh ; mes:status "IDLE" .
-
-mesd:ST-COAT a mes:WorkStation ; mes:code "ST-COAT" ; mes:name "涂布工位"@zh ; mes:hasEquipment mesd:EQ-COAT-01 .
-mesd:ST-ROLL a mes:WorkStation ; mes:code "ST-ROLL" ; mes:name "辊压工位"@zh ; mes:hasEquipment mesd:EQ-ROLL-01 .
-mesd:ST-SLIT a mes:WorkStation ; mes:code "ST-SLIT" ; mes:name "分切工位"@zh ; mes:hasEquipment mesd:EQ-SLIT-01 .
-mesd:ST-WIND a mes:WorkStation ; mes:code "ST-WIND" ; mes:name "卷绕工位"@zh ; mes:hasEquipment mesd:EQ-WIND-01 .
-mesd:ST-FILL a mes:WorkStation ; mes:code "ST-FILL" ; mes:name "注液工位"@zh ; mes:hasEquipment mesd:EQ-FILL-01 .
-mesd:ST-FORM a mes:WorkStation ; mes:code "ST-FORM" ; mes:name "化成分容工位"@zh ; mes:hasEquipment mesd:EQ-FORM-01 .
-mesd:ST-TEST a mes:WorkStation ; mes:code "ST-TEST" ; mes:name "电芯测试工位"@zh ; mes:hasEquipment mesd:EQ-TEST-01 .
-
-# --- 设备 ---
-
-mesd:EQ-COAT-01 a mes:Coater ; mes:code "EQ-COAT-01" ; mes:name "涂布机01"@zh ; mes:status "RUNNING" ;
-    mes:hasAlarm mesd:ALM-COAT-01 .
-mesd:EQ-ROLL-01 a mes:Roller ; mes:code "EQ-ROLL-01" ; mes:name "辊压机01"@zh ; mes:status "RUNNING" ;
-    mes:hasAlarm mesd:ALM-ROLL-01 .
-mesd:EQ-SLIT-01 a mes:Slitter ; mes:code "EQ-SLIT-01" ; mes:name "分切机01"@zh ; mes:status "RUNNING" .
-mesd:EQ-WIND-01 a mes:Winder ; mes:code "EQ-WIND-01" ; mes:name "卷绕机01"@zh ; mes:status "RUNNING" .
-mesd:EQ-FILL-01 a mes:ElectrolyteFiller ; mes:code "EQ-FILL-01" ; mes:name "注液机01"@zh ; mes:status "RUNNING" .
-mesd:EQ-FORM-01 a mes:FormationCabinet ; mes:code "EQ-FORM-01" ; mes:name "化成分容柜01"@zh ; mes:status "RUNNING" .
-mesd:EQ-TEST-01 a mes:CellTester ; mes:code "EQ-TEST-01" ; mes:name "电芯测试柜01"@zh ; mes:status "RUNNING" .
-
-# --- 产品与工艺路线 ---
-
-mesd:Cell-LFP280 a mes:Cell ;
-    mes:code "CELL-LFP-280" ; mes:name "280Ah 方形磷酸铁锂电芯"@zh ;
-    mes:chemistry "LFP" ; mes:nominalCapacityAh 280.0 ; mes:nominalVoltageV 3.2 ;
-    mes:hasRoute mesd:Route-LFP-STD .
-
-mesd:Module-M01 a mes:Module ;
-    mes:code "MOD-1P4S-280" ; mes:name "1P4S 模组"@zh ;
-    mes:hasComponent mesd:Cell-LFP280 .
-
-mesd:Pack-P01 a mes:Pack ;
-    mes:code "PACK-100KWH" ; mes:name "100kWh 电池包"@zh ;
-    mes:hasComponent mesd:Module-M01 .
-
-mesd:Route-LFP-STD a mes:ProcessRoute ;
-    mes:code "RT-LFP-STD-V3" ; mes:name "方壳电芯标准工艺路线 V3"@zh ;
-    mes:hasOperation mesd:OP10 , mesd:OP20 , mesd:OP30 , mesd:OP40 , mesd:OP50 ,
-                     mesd:OP60 , mesd:OP70 , mesd:OP80 , mesd:OP90 , mesd:OP100 .
-
-mesd:OP10 a mes:Operation ; mes:code "OP10" ; mes:name "匀浆"@zh ; mes:nextOperation mesd:OP20 .
-mesd:OP20 a mes:Operation ; mes:code "OP20" ; mes:name "涂布"@zh ; mes:nextOperation mesd:OP30 .
-mesd:OP30 a mes:Operation ; mes:code "OP30" ; mes:name "辊压"@zh ; mes:nextOperation mesd:OP40 .
-mesd:OP40 a mes:Operation ; mes:code "OP40" ; mes:name "分切"@zh ; mes:nextOperation mesd:OP50 .
-mesd:OP50 a mes:Operation ; mes:code "OP50" ; mes:name "卷绕"@zh ; mes:nextOperation mesd:OP60 .
-mesd:OP60 a mes:Operation ; mes:code "OP60" ; mes:name "激光焊接"@zh ; mes:nextOperation mesd:OP70 .
-mesd:OP70 a mes:Operation ; mes:code "OP70" ; mes:name "注液"@zh ; mes:nextOperation mesd:OP80 .
-mesd:OP80 a mes:Operation ; mes:code "OP80" ; mes:name "化成"@zh ; mes:nextOperation mesd:OP90 .
-mesd:OP90 a mes:Operation ; mes:code "OP90" ; mes:name "分容"@zh ; mes:nextOperation mesd:OP100 .
-mesd:OP100 a mes:Operation ; mes:code "OP100" ; mes:name "检测"@zh .
-
-# --- 物料与物料批次 ---
-
-mesd:MAT-CU-SLURRY a mes:Slurry ; mes:code "MAT-CU-SLURRY" ; mes:name "正极浆料"@zh .
-mesd:MAT-AN-SLURRY a mes:Slurry ; mes:code "MAT-AN-SLURRY" ; mes:name "负极浆料"@zh .
-mesd:MAT-SEP a mes:Separator ; mes:code "MAT-SEP" ; mes:name "隔膜"@zh .
-mesd:MAT-EL a mes:Electrolyte ; mes:code "MAT-EL" ; mes:name "电解液"@zh .
-mesd:MAT-CU-SHEET a mes:ElectrodeSheet ; mes:code "MAT-CU-SHEET" ; mes:name "正极片"@zh .
-mesd:MAT-AN-SHEET a mes:ElectrodeSheet ; mes:code "MAT-AN-SHEET" ; mes:name "负极片"@zh .
-mesd:MAT-JR a mes:JellyRoll ; mes:code "MAT-JR" ; mes:name "卷芯"@zh .
-
-mesd:LOT-CU-2611-01 a mes:MaterialLot ;
-    mes:lotNo "LOT-CU-2611-01" ; mes:name "正极浆料批次 2611-01"@zh ; mes:status "CONSUMED" ;
-    mes:lotOfMaterial mesd:MAT-CU-SLURRY .
-mesd:LOT-AN-2611-02 a mes:MaterialLot ;
-    mes:lotNo "LOT-AN-2611-02" ; mes:name "负极浆料批次 2611-02"@zh ; mes:status "CONSUMED" ;
-    mes:lotOfMaterial mesd:MAT-AN-SLURRY .
-mesd:LOT-SEP-2611-03 a mes:MaterialLot ;
-    mes:lotNo "LOT-SEP-2611-03" ; mes:name "隔膜批次 2611-03"@zh ; mes:status "CONSUMED" ;
-    mes:lotOfMaterial mesd:MAT-SEP .
-mesd:LOT-EL-2611-04 a mes:MaterialLot ;
-    mes:lotNo "LOT-EL-2611-04" ; mes:name "电解液批次 2611-04"@zh ; mes:status "CONSUMED" ;
-    mes:lotOfMaterial mesd:MAT-EL .
-mesd:LOT-CUS-2612-01 a mes:MaterialLot ;
-    mes:lotNo "LOT-CUS-2612-01" ; mes:name "正极片批次 2612-01"@zh ; mes:status "CONSUMED" ;
-    mes:lotOfMaterial mesd:MAT-CU-SHEET .
-mesd:LOT-JR-2612-02 a mes:MaterialLot ;
-    mes:lotNo "LOT-JR-2612-02" ; mes:name "卷芯批次 2612-02"@zh ; mes:status "CONSUMED" ;
-    mes:lotOfMaterial mesd:MAT-JR .
-
-# --- 工单 ---
-
-mesd:WO-2612-001 a mes:WorkOrder ;
-    mes:code "WO-20261201-001" ; mes:name "12月1日方壳电芯工单001"@zh ; mes:status "COMPLETED" ;
-    mes:plannedQty 500 ; mes:completedQty 498 ;
-    mes:startTime "2026-12-01T08:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T20:00:00+08:00"^^xsd:dateTime ;
-    mes:forProduct mesd:Cell-LFP280 ; mes:executedOnLine mesd:Line-LFP01 ;
-    mes:producesLot mesd:CELL-LOT-A01 ;
-    mes:consumesLot mesd:LOT-CU-2611-01 , mesd:LOT-AN-2611-02 , mesd:LOT-SEP-2611-03 ,
-                   mesd:LOT-EL-2611-04 , mesd:LOT-CUS-2612-01 , mesd:LOT-JR-2612-02 .
-
-mesd:WO-2612-002 a mes:WorkOrder ;
-    mes:code "WO-20261201-002" ; mes:name "12月1日方壳电芯工单002"@zh ; mes:status "COMPLETED" ;
-    mes:plannedQty 500 ; mes:completedQty 487 ;
-    mes:startTime "2026-12-01T08:30:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T21:00:00+08:00"^^xsd:dateTime ;
-    mes:forProduct mesd:Cell-LFP280 ; mes:executedOnLine mesd:Line-LFP01 ;
-    mes:producesLot mesd:CELL-LOT-A02 ;
-    mes:consumesLot mesd:LOT-CU-2611-01 , mesd:LOT-AN-2611-02 , mesd:LOT-SEP-2611-03 ,
-                   mesd:LOT-EL-2611-04 , mesd:LOT-CUS-2612-01 , mesd:LOT-JR-2612-02 .
-
-mesd:WO-2612-003 a mes:WorkOrder ;
-    mes:code "WO-20261202-003" ; mes:name "12月2日方壳电芯工单003"@zh ; mes:status "COMPLETED" ;
-    mes:plannedQty 400 ; mes:completedQty 400 ;
-    mes:startTime "2026-12-02T08:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-02T20:00:00+08:00"^^xsd:dateTime ;
-    mes:forProduct mesd:Cell-LFP280 ; mes:executedOnLine mesd:Line-LFP01 ;
-    mes:producesLot mesd:CELL-LOT-A03 ;
-    mes:consumesLot mesd:LOT-CU-2611-01 , mesd:LOT-AN-2611-02 , mesd:LOT-SEP-2611-03 ,
-                   mesd:LOT-EL-2611-04 .
-
-# --- 产品批次 ---
-
-mesd:CELL-LOT-A01 a mes:ProductLot ;
-    mes:lotNo "CELL-LOT-2612-A01" ; mes:name "电芯批次 A01"@zh ; mes:status "RELEASED" ;
-    mes:producedOnLine mesd:Line-LFP01 ;
-    mes:derivedFromLot mesd:LOT-CU-2611-01 , mesd:LOT-AN-2611-02 , mesd:LOT-SEP-2611-03 ,
-                       mesd:LOT-EL-2611-04 ;
-    mes:hasInspection mesd:QI-A01-01 .
-
-mesd:CELL-LOT-A02 a mes:ProductLot ;
-    mes:lotNo "CELL-LOT-2612-A02" ; mes:name "电芯批次 A02"@zh ; mes:status "HOLD" ;
-    mes:producedOnLine mesd:Line-LFP01 ;
-    mes:derivedFromLot mesd:LOT-CU-2611-01 , mesd:LOT-AN-2611-02 , mesd:LOT-SEP-2611-03 ,
-                       mesd:LOT-EL-2611-04 ;
-    mes:hasInspection mesd:QI-A02-01 , mesd:QI-A02-02 .
-
-mesd:CELL-LOT-A03 a mes:ProductLot ;
-    mes:lotNo "CELL-LOT-2612-A03" ; mes:name "电芯批次 A03"@zh ; mes:status "RELEASED" ;
-    mes:producedOnLine mesd:Line-LFP01 ;
-    mes:derivedFromLot mesd:LOT-CU-2611-01 , mesd:LOT-AN-2611-02 , mesd:LOT-SEP-2611-03 ,
-                       mesd:LOT-EL-2611-04 ;
-    mes:hasInspection mesd:QI-A03-01 .
-
-# --- 人员 ---
-
-mesd:OP-Zhang a mes:Operator ; mes:code "OP-0012" ; mes:name "张工"@zh .
-mesd:OP-Li a mes:Operator ; mes:code "OP-0027" ; mes:name "李工"@zh .
-
-# --- 工序执行记录与工艺参数 ---
-# 每个工单记录 涂布(OP20) / 辊压(OP30) / 注液(OP70) / 化成(OP80) 四道关键工序
-
-# A01（良品）
-mesd:OR-A01-OP20 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-001 ; mes:ofOperation mesd:OP20 ; mes:onEquipment mesd:EQ-COAT-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T08:20:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T09:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A01-COAT .
-
-mesd:PRM-A01-COAT a mes:ProcessParameter ;
-    mes:name "涂布面密度"@zh ; mes:unit "g/m2" ;
-    mes:value 165.2 ; mes:lowerLimit 160.0 ; mes:upperLimit 170.0 .
-
-mesd:OR-A01-OP30 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-001 ; mes:ofOperation mesd:OP30 ; mes:onEquipment mesd:EQ-ROLL-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T09:10:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T09:50:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A01-ROLL .
-
-mesd:PRM-A01-ROLL a mes:ProcessParameter ;
-    mes:name "辊压厚度"@zh ; mes:unit "mm" ;
-    mes:value 0.105 ; mes:lowerLimit 0.100 ; mes:upperLimit 0.110 .
-
-mesd:OR-A01-OP70 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-001 ; mes:ofOperation mesd:OP70 ; mes:onEquipment mesd:EQ-FILL-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T13:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T14:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A01-FILL .
-
-mesd:PRM-A01-FILL a mes:ProcessParameter ;
-    mes:name "注液量"@zh ; mes:unit "g" ;
-    mes:value 720.0 ; mes:lowerLimit 700.0 ; mes:upperLimit 740.0 .
-
-mesd:OR-A01-OP80 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-001 ; mes:ofOperation mesd:OP80 ; mes:onEquipment mesd:EQ-FORM-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T15:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T19:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A01-FORM .
-
-mesd:PRM-A01-FORM a mes:ProcessParameter ;
-    mes:name "化成电流"@zh ; mes:unit "A" ;
-    mes:value 140.0 ; mes:lowerLimit 135.0 ; mes:upperLimit 145.0 .
-
-# A02（问题批次：涂布面密度低于下限、辊压厚度高于上限）
-mesd:OR-A02-OP20 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-002 ; mes:ofOperation mesd:OP20 ; mes:onEquipment mesd:EQ-COAT-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T09:40:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T10:20:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A02-COAT .
-
-mesd:PRM-A02-COAT a mes:ProcessParameter ;
-    mes:name "涂布面密度"@zh ; mes:unit "g/m2" ;
-    mes:value 158.6 ; mes:lowerLimit 160.0 ; mes:upperLimit 170.0 .
-
-mesd:OR-A02-OP30 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-002 ; mes:ofOperation mesd:OP30 ; mes:onEquipment mesd:EQ-ROLL-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T10:40:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T11:20:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A02-ROLL .
-
-mesd:PRM-A02-ROLL a mes:ProcessParameter ;
-    mes:name "辊压厚度"@zh ; mes:unit "mm" ;
-    mes:value 0.112 ; mes:lowerLimit 0.100 ; mes:upperLimit 0.110 .
-
-mesd:OR-A02-OP70 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-002 ; mes:ofOperation mesd:OP70 ; mes:onEquipment mesd:EQ-FILL-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T14:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T15:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A02-FILL .
-
-mesd:PRM-A02-FILL a mes:ProcessParameter ;
-    mes:name "注液量"@zh ; mes:unit "g" ;
-    mes:value 715.0 ; mes:lowerLimit 700.0 ; mes:upperLimit 740.0 .
-
-mesd:OR-A02-OP80 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-002 ; mes:ofOperation mesd:OP80 ; mes:onEquipment mesd:EQ-FORM-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-01T16:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T20:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A02-FORM .
-
-mesd:PRM-A02-FORM a mes:ProcessParameter ;
-    mes:name "化成电流"@zh ; mes:unit "A" ;
-    mes:value 138.0 ; mes:lowerLimit 135.0 ; mes:upperLimit 145.0 .
-
-# A03（良品）
-mesd:OR-A03-OP20 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-003 ; mes:ofOperation mesd:OP20 ; mes:onEquipment mesd:EQ-COAT-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-02T08:20:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-02T09:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A03-COAT .
-
-mesd:PRM-A03-COAT a mes:ProcessParameter ;
-    mes:name "涂布面密度"@zh ; mes:unit "g/m2" ;
-    mes:value 163.8 ; mes:lowerLimit 160.0 ; mes:upperLimit 170.0 .
-
-mesd:OR-A03-OP30 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-003 ; mes:ofOperation mesd:OP30 ; mes:onEquipment mesd:EQ-ROLL-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-02T09:10:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-02T09:50:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A03-ROLL .
-
-mesd:PRM-A03-ROLL a mes:ProcessParameter ;
-    mes:name "辊压厚度"@zh ; mes:unit "mm" ;
-    mes:value 0.104 ; mes:lowerLimit 0.100 ; mes:upperLimit 0.110 .
-
-mesd:OR-A03-OP70 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-003 ; mes:ofOperation mesd:OP70 ; mes:onEquipment mesd:EQ-FILL-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-02T13:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-02T14:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A03-FILL .
-
-mesd:PRM-A03-FILL a mes:ProcessParameter ;
-    mes:name "注液量"@zh ; mes:unit "g" ;
-    mes:value 722.0 ; mes:lowerLimit 700.0 ; mes:upperLimit 740.0 .
-
-mesd:OR-A03-OP80 a mes:OperationRecord ;
-    mes:inWorkOrder mesd:WO-2612-003 ; mes:ofOperation mesd:OP80 ; mes:onEquipment mesd:EQ-FORM-01 ;
-    mes:operatedBy mesd:OP-Zhang ;
-    mes:startTime "2026-12-02T15:00:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-02T19:00:00+08:00"^^xsd:dateTime ;
-    mes:hasParameter mesd:PRM-A03-FORM .
-
-mesd:PRM-A03-FORM a mes:ProcessParameter ;
-    mes:name "化成电流"@zh ; mes:unit "A" ;
-    mes:value 141.0 ; mes:lowerLimit 135.0 ; mes:upperLimit 145.0 .
-
-# --- 质量检验 ---
-
-mesd:QI-A01-01 a mes:QualityInspection ;
-    mes:code "QI-20261202-A01-01" ; mes:name "A01 批次检验"@zh ;
-    mes:result "PASS" ; mes:inspectedQty 498 ; mes:defectQty 0 ;
-    mes:inspectionTime "2026-12-02T09:00:00+08:00"^^xsd:dateTime ;
-    mes:inspectedBy mesd:OP-Li .
-
-mesd:QI-A02-01 a mes:QualityInspection ;
-    mes:code "QI-20261202-A02-01" ; mes:name "A02 批次首检"@zh ;
-    mes:result "FAIL" ; mes:inspectedQty 487 ; mes:defectQty 25 ;
-    mes:inspectionTime "2026-12-02T10:00:00+08:00"^^xsd:dateTime ;
-    mes:inspectedBy mesd:OP-Li ;
-    mes:hasDefect mesd:DEF-A02-01 , mesd:DEF-A02-02 , mesd:DEF-A02-03 .
-
-mesd:QI-A02-02 a mes:QualityInspection ;
-    mes:code "QI-20261203-A02-02" ; mes:name "A02 批次复检"@zh ;
-    mes:result "FAIL" ; mes:inspectedQty 487 ; mes:defectQty 25 ;
-    mes:inspectionTime "2026-12-03T10:00:00+08:00"^^xsd:dateTime ;
-    mes:inspectedBy mesd:OP-Li ;
-    mes:hasDefect mesd:DEF-A02-01 , mesd:DEF-A02-02 , mesd:DEF-A02-03 .
-
-mesd:QI-A03-01 a mes:QualityInspection ;
-    mes:code "QI-20261203-A03-01" ; mes:name "A03 批次检验"@zh ;
-    mes:result "PASS" ; mes:inspectedQty 400 ; mes:defectQty 0 ;
-    mes:inspectionTime "2026-12-03T09:00:00+08:00"^^xsd:dateTime ;
-    mes:inspectedBy mesd:OP-Li .
-
-# --- 缺陷 ---
-
-mesd:DEF-A02-01 a mes:CoatingScratch ;
-    mes:code "DEF-A02-01" ; mes:name "涂布划痕"@zh ;
-    mes:severity "MAJOR" ; mes:defectCount 12 ;
-    mes:causedByEquipment mesd:EQ-COAT-01 .
-
-mesd:DEF-A02-02 a mes:ThicknessOutOfSpec ;
-    mes:code "DEF-A02-02" ; mes:name "极片厚度超差"@zh ;
-    mes:severity "MAJOR" ; mes:defectCount 8 ;
-    mes:causedByEquipment mesd:EQ-ROLL-01 .
-
-mesd:DEF-A02-03 a mes:LowCapacity ;
-    mes:code "DEF-A02-03" ; mes:name "容量偏低"@zh ;
-    mes:severity "CRITICAL" ; mes:defectCount 5 ;
-    mes:causedByEquipment mesd:EQ-FORM-01 .
-
-# --- 设备告警（时间窗与 A02 的涂布/辊压工序重叠） ---
-
-mesd:ALM-COAT-01 a mes:Alarm ;
-    mes:code "ALM-20261201-0932" ; mes:name "涂布机模头压力异常"@zh ;
-    mes:severity "MAJOR" ;
-    mes:message "模头压力波动超过阈值，可能导致面密度不均"@zh ;
-    mes:startTime "2026-12-01T09:32:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T10:05:00+08:00"^^xsd:dateTime .
-
-mesd:ALM-ROLL-01 a mes:Alarm ;
-    mes:code "ALM-20261201-1030" ; mes:name "辊压机辊缝偏移"@zh ;
-    mes:severity "MINOR" ;
-    mes:message "辊缝位置偏移 0.004mm"@zh ;
-    mes:startTime "2026-12-01T10:30:00+08:00"^^xsd:dateTime ;
-    mes:endTime "2026-12-01T11:10:00+08:00"^^xsd:dateTime .
+<http://example.org/mes-battery> rdf:type owl:Ontology ;
+                                  dcterms:title "MES 新能源电池测试本体"@zh ;
+                                  rdfs:comment "用于验证 Agent 接入本体可行性的最小完整本体：覆盖工厂-产线-工位-设备、工单-工序记录-工艺参数、物料批次-产品批次-检验-缺陷-告警三条主线。数据全部为虚构。"@zh ;
+                                  owl:versionInfo "0.1.0" .
+
+#################################################################
+#    Annotation properties
+#################################################################
+
+###  http://purl.org/dc/terms/title
+dcterms:title rdf:type owl:AnnotationProperty .
+
+
+#################################################################
+#    Object Properties
+#################################################################
+
+###  http://example.org/mes-battery#causedByEquipment
+mes:causedByEquipment rdf:type owl:ObjectProperty ;
+                      rdfs:domain mes:Defect ;
+                      rdfs:range mes:Equipment ;
+                      rdfs:label "归因设备"@zh .
+
+
+###  http://example.org/mes-battery#consumesLot
+mes:consumesLot rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:WorkOrder ;
+                rdfs:range mes:MaterialLot ;
+                rdfs:label "消耗物料批次"@zh .
+
+
+###  http://example.org/mes-battery#derivedFromLot
+mes:derivedFromLot rdf:type owl:ObjectProperty ;
+                   rdfs:domain mes:ProductLot ;
+                   rdfs:range mes:MaterialLot ;
+                   rdfs:label "源自物料批次"@zh .
+
+
+###  http://example.org/mes-battery#executedOnLine
+mes:executedOnLine rdf:type owl:ObjectProperty ;
+                   rdfs:domain mes:WorkOrder ;
+                   rdfs:range mes:ProductionLine ;
+                   rdfs:label "执行产线"@zh .
+
+
+###  http://example.org/mes-battery#forProduct
+mes:forProduct rdf:type owl:ObjectProperty ;
+               rdfs:domain mes:WorkOrder ;
+               rdfs:range mes:Product ;
+               rdfs:label "生产产品"@zh .
+
+
+###  http://example.org/mes-battery#hasAlarm
+mes:hasAlarm rdf:type owl:ObjectProperty ;
+             rdfs:domain mes:Equipment ;
+             rdfs:range mes:Alarm ;
+             rdfs:label "产生告警"@zh .
+
+
+###  http://example.org/mes-battery#hasComponent
+mes:hasComponent rdf:type owl:ObjectProperty ;
+                 rdfs:domain mes:Product ;
+                 rdfs:range mes:Product ;
+                 rdfs:label "包含组件"@zh .
+
+
+###  http://example.org/mes-battery#hasDefect
+mes:hasDefect rdf:type owl:ObjectProperty ;
+              rdfs:domain mes:QualityInspection ;
+              rdfs:range mes:Defect ;
+              rdfs:label "发现缺陷"@zh .
+
+
+###  http://example.org/mes-battery#hasEquipment
+mes:hasEquipment rdf:type owl:ObjectProperty ;
+                 rdfs:domain mes:WorkStation ;
+                 rdfs:range mes:Equipment ;
+                 rdfs:label "安装设备"@zh .
+
+
+###  http://example.org/mes-battery#hasInspection
+mes:hasInspection rdf:type owl:ObjectProperty ;
+                  rdfs:domain mes:ProductLot ;
+                  rdfs:range mes:QualityInspection ;
+                  rdfs:label "检验单"@zh .
+
+
+###  http://example.org/mes-battery#hasLine
+mes:hasLine rdf:type owl:ObjectProperty ;
+            rdfs:domain mes:Workshop ;
+            rdfs:range mes:ProductionLine ;
+            rdfs:label "下辖产线"@zh .
+
+
+###  http://example.org/mes-battery#hasOperation
+mes:hasOperation rdf:type owl:ObjectProperty ;
+                 rdfs:domain mes:ProcessRoute ;
+                 rdfs:range mes:Operation ;
+                 rdfs:label "包含工序"@zh .
+
+
+###  http://example.org/mes-battery#hasParameter
+mes:hasParameter rdf:type owl:ObjectProperty ;
+                 rdfs:domain mes:OperationRecord ;
+                 rdfs:range mes:ProcessParameter ;
+                 rdfs:label "采集参数"@zh .
+
+
+###  http://example.org/mes-battery#hasRoute
+mes:hasRoute rdf:type owl:ObjectProperty ;
+             rdfs:domain mes:Product ;
+             rdfs:range mes:ProcessRoute ;
+             rdfs:label "适用工艺路线"@zh .
+
+
+###  http://example.org/mes-battery#hasStation
+mes:hasStation rdf:type owl:ObjectProperty ;
+               rdfs:domain mes:ProductionLine ;
+               rdfs:range mes:WorkStation ;
+               rdfs:label "下辖工位"@zh .
+
+
+###  http://example.org/mes-battery#hasWorkshop
+mes:hasWorkshop rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:Factory ;
+                rdfs:range mes:Workshop ;
+                rdfs:label "下辖车间"@zh .
+
+
+###  http://example.org/mes-battery#inWorkOrder
+mes:inWorkOrder rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:OperationRecord ;
+                rdfs:range mes:WorkOrder ;
+                rdfs:label "所属工单"@zh .
+
+
+###  http://example.org/mes-battery#inspectedBy
+mes:inspectedBy rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:QualityInspection ;
+                rdfs:range mes:Operator ;
+                rdfs:label "检验员"@zh .
+
+
+###  http://example.org/mes-battery#lotOfMaterial
+mes:lotOfMaterial rdf:type owl:ObjectProperty ;
+                  rdfs:domain mes:MaterialLot ;
+                  rdfs:range mes:Material ;
+                  rdfs:label "所属物料"@zh .
+
+
+###  http://example.org/mes-battery#nextOperation
+mes:nextOperation rdf:type owl:ObjectProperty ;
+                  rdfs:domain mes:Operation ;
+                  rdfs:range mes:Operation ;
+                  rdfs:label "下一工序"@zh .
+
+
+###  http://example.org/mes-battery#ofOperation
+mes:ofOperation rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:OperationRecord ;
+                rdfs:range mes:Operation ;
+                rdfs:label "对应工序"@zh .
+
+
+###  http://example.org/mes-battery#onEquipment
+mes:onEquipment rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:OperationRecord ;
+                rdfs:range mes:Equipment ;
+                rdfs:label "执行设备"@zh .
+
+
+###  http://example.org/mes-battery#operatedBy
+mes:operatedBy rdf:type owl:ObjectProperty ;
+               rdfs:domain mes:OperationRecord ;
+               rdfs:range mes:Operator ;
+               rdfs:label "操作人员"@zh .
+
+
+###  http://example.org/mes-battery#producedOnLine
+mes:producedOnLine rdf:type owl:ObjectProperty ;
+                   rdfs:domain mes:ProductLot ;
+                   rdfs:range mes:ProductionLine ;
+                   rdfs:label "生产产线"@zh .
+
+
+###  http://example.org/mes-battery#producesLot
+mes:producesLot rdf:type owl:ObjectProperty ;
+                rdfs:domain mes:WorkOrder ;
+                rdfs:range mes:ProductLot ;
+                rdfs:label "产出批次"@zh .
+
+
+#################################################################
+#    Data properties
+#################################################################
+
+###  http://example.org/mes-battery#chemistry
+mes:chemistry rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:string ;
+              rdfs:label "化学体系"@zh .
+
+
+###  http://example.org/mes-battery#code
+mes:code rdf:type owl:DatatypeProperty ;
+         rdfs:range xsd:string ;
+         rdfs:label "编码"@zh .
+
+
+###  http://example.org/mes-battery#completedQty
+mes:completedQty rdf:type owl:DatatypeProperty ;
+                 rdfs:range xsd:integer ;
+                 rdfs:label "完成数量"@zh .
+
+
+###  http://example.org/mes-battery#defectCount
+mes:defectCount rdf:type owl:DatatypeProperty ;
+                rdfs:range xsd:integer ;
+                rdfs:label "缺陷件数"@zh .
+
+
+###  http://example.org/mes-battery#defectQty
+mes:defectQty rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:integer ;
+              rdfs:label "不良数量"@zh .
+
+
+###  http://example.org/mes-battery#endTime
+mes:endTime rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:dateTime ;
+            rdfs:label "结束时间"@zh .
+
+
+###  http://example.org/mes-battery#inspectedQty
+mes:inspectedQty rdf:type owl:DatatypeProperty ;
+                 rdfs:range xsd:integer ;
+                 rdfs:label "检验数量"@zh .
+
+
+###  http://example.org/mes-battery#inspectionTime
+mes:inspectionTime rdf:type owl:DatatypeProperty ;
+                   rdfs:range xsd:dateTime ;
+                   rdfs:label "检验时间"@zh .
+
+
+###  http://example.org/mes-battery#lotNo
+mes:lotNo rdf:type owl:DatatypeProperty ;
+          rdfs:range xsd:string ;
+          rdfs:label "批次号"@zh .
+
+
+###  http://example.org/mes-battery#lowerLimit
+mes:lowerLimit rdf:type owl:DatatypeProperty ;
+               rdfs:range xsd:decimal ;
+               rdfs:label "下限"@zh .
+
+
+###  http://example.org/mes-battery#message
+mes:message rdf:type owl:DatatypeProperty ;
+            rdfs:range xsd:string ;
+            rdfs:label "描述信息"@zh .
+
+
+###  http://example.org/mes-battery#name
+mes:name rdf:type owl:DatatypeProperty ;
+         rdfs:range xsd:string ;
+         rdfs:label "名称"@zh .
+
+
+###  http://example.org/mes-battery#nominalCapacityAh
+mes:nominalCapacityAh rdf:type owl:DatatypeProperty ;
+                      rdfs:range xsd:decimal ;
+                      rdfs:label "标称容量(Ah)"@zh .
+
+
+###  http://example.org/mes-battery#nominalVoltageV
+mes:nominalVoltageV rdf:type owl:DatatypeProperty ;
+                    rdfs:range xsd:decimal ;
+                    rdfs:label "标称电压(V)"@zh .
+
+
+###  http://example.org/mes-battery#plannedQty
+mes:plannedQty rdf:type owl:DatatypeProperty ;
+               rdfs:range xsd:integer ;
+               rdfs:label "计划数量"@zh .
+
+
+###  http://example.org/mes-battery#result
+mes:result rdf:type owl:DatatypeProperty ;
+           rdfs:range xsd:string ;
+           rdfs:label "检验结论"@zh .
+
+
+###  http://example.org/mes-battery#severity
+mes:severity rdf:type owl:DatatypeProperty ;
+             rdfs:range xsd:string ;
+             rdfs:label "严重度"@zh .
+
+
+###  http://example.org/mes-battery#startTime
+mes:startTime rdf:type owl:DatatypeProperty ;
+              rdfs:range xsd:dateTime ;
+              rdfs:label "开始时间"@zh .
+
+
+###  http://example.org/mes-battery#status
+mes:status rdf:type owl:DatatypeProperty ;
+           rdfs:range xsd:string ;
+           rdfs:label "状态"@zh .
+
+
+###  http://example.org/mes-battery#unit
+mes:unit rdf:type owl:DatatypeProperty ;
+         rdfs:range xsd:string ;
+         rdfs:label "单位"@zh .
+
+
+###  http://example.org/mes-battery#upperLimit
+mes:upperLimit rdf:type owl:DatatypeProperty ;
+               rdfs:range xsd:decimal ;
+               rdfs:label "上限"@zh .
+
+
+###  http://example.org/mes-battery#value
+mes:value rdf:type owl:DatatypeProperty ;
+          rdfs:range xsd:decimal ;
+          rdfs:label "参数值"@zh .
+
+
+#################################################################
+#    Classes
+#################################################################
+
+###  http://example.org/mes-battery#Alarm
+mes:Alarm rdf:type owl:Class ;
+          rdfs:comment "设备运行期间产生的告警。"@zh ;
+          rdfs:label "设备告警"@zh .
+
+
+###  http://example.org/mes-battery#Cell
+mes:Cell rdf:type owl:Class ;
+         rdfs:subClassOf mes:Product ;
+         rdfs:label "电芯"@zh .
+
+
+###  http://example.org/mes-battery#CellTester
+mes:CellTester rdf:type owl:Class ;
+               rdfs:subClassOf mes:Equipment ;
+               rdfs:label "电芯测试柜"@zh .
+
+
+###  http://example.org/mes-battery#Coater
+mes:Coater rdf:type owl:Class ;
+           rdfs:subClassOf mes:Equipment ;
+           rdfs:label "涂布机"@zh .
+
+
+###  http://example.org/mes-battery#CoatingScratch
+mes:CoatingScratch rdf:type owl:Class ;
+                   rdfs:subClassOf mes:Defect ;
+                   rdfs:label "涂布划痕"@zh .
+
+
+###  http://example.org/mes-battery#Defect
+mes:Defect rdf:type owl:Class ;
+           rdfs:comment "检验发现的缺陷。"@zh ;
+           rdfs:label "缺陷"@zh .
+
+
+###  http://example.org/mes-battery#ElectrodeSheet
+mes:ElectrodeSheet rdf:type owl:Class ;
+                   rdfs:subClassOf mes:Material ;
+                   rdfs:label "极片"@zh .
+
+
+###  http://example.org/mes-battery#Electrolyte
+mes:Electrolyte rdf:type owl:Class ;
+                rdfs:subClassOf mes:Material ;
+                rdfs:label "电解液"@zh .
+
+
+###  http://example.org/mes-battery#ElectrolyteFiller
+mes:ElectrolyteFiller rdf:type owl:Class ;
+                      rdfs:subClassOf mes:Equipment ;
+                      rdfs:label "注液机"@zh .
+
+
+###  http://example.org/mes-battery#ElectrolyteLeakage
+mes:ElectrolyteLeakage rdf:type owl:Class ;
+                       rdfs:subClassOf mes:Defect ;
+                       rdfs:label "漏液"@zh .
+
+
+###  http://example.org/mes-battery#Equipment
+mes:Equipment rdf:type owl:Class ;
+              rdfs:comment "生产设备。"@zh ;
+              rdfs:label "设备"@zh .
+
+
+###  http://example.org/mes-battery#Factory
+mes:Factory rdf:type owl:Class ;
+            rdfs:comment "生产基地。"@zh ;
+            rdfs:label "工厂"@zh .
+
+
+###  http://example.org/mes-battery#FormationCabinet
+mes:FormationCabinet rdf:type owl:Class ;
+                     rdfs:subClassOf mes:Equipment ;
+                     rdfs:label "化成分容柜"@zh .
+
+
+###  http://example.org/mes-battery#JellyRoll
+mes:JellyRoll rdf:type owl:Class ;
+              rdfs:subClassOf mes:Material ;
+              rdfs:label "卷芯"@zh .
+
+
+###  http://example.org/mes-battery#LowCapacity
+mes:LowCapacity rdf:type owl:Class ;
+                rdfs:subClassOf mes:Defect ;
+                rdfs:label "容量偏低"@zh .
+
+
+###  http://example.org/mes-battery#Material
+mes:Material rdf:type owl:Class ;
+             rdfs:comment "生产消耗的物料定义。"@zh ;
+             rdfs:label "物料"@zh .
+
+
+###  http://example.org/mes-battery#MaterialLot
+mes:MaterialLot rdf:type owl:Class ;
+                rdfs:comment "物料的来料批次，追溯的上游端。"@zh ;
+                rdfs:label "物料批次"@zh .
+
+
+###  http://example.org/mes-battery#Module
+mes:Module rdf:type owl:Class ;
+           rdfs:subClassOf mes:Product ;
+           rdfs:label "模组"@zh .
+
+
+###  http://example.org/mes-battery#OCVAbnormal
+mes:OCVAbnormal rdf:type owl:Class ;
+                rdfs:subClassOf mes:Defect ;
+                rdfs:label "OCV 异常"@zh .
+
+
+###  http://example.org/mes-battery#Operation
+mes:Operation rdf:type owl:Class ;
+              rdfs:comment "工艺路线中的一道工序。"@zh ;
+              rdfs:label "工序"@zh .
+
+
+###  http://example.org/mes-battery#OperationRecord
+mes:OperationRecord rdf:type owl:Class ;
+                    rdfs:comment "MES 报工事实：某工单在某设备上执行某工序的记录，含参数与人员。"@zh ;
+                    rdfs:label "工序执行记录"@zh .
+
+
+###  http://example.org/mes-battery#Operator
+mes:Operator rdf:type owl:Class ;
+             rdfs:comment "操作工或检验员。"@zh ;
+             rdfs:label "人员"@zh .
+
+
+###  http://example.org/mes-battery#Pack
+mes:Pack rdf:type owl:Class ;
+         rdfs:subClassOf mes:Product ;
+         rdfs:label "电池包"@zh .
+
+
+###  http://example.org/mes-battery#ProcessParameter
+mes:ProcessParameter rdf:type owl:Class ;
+                     rdfs:comment "工序执行时采集的工艺参数，含上下限。"@zh ;
+                     rdfs:label "工艺参数"@zh .
+
+
+###  http://example.org/mes-battery#ProcessRoute
+mes:ProcessRoute rdf:type owl:Class ;
+                 rdfs:comment "某产品适用的工序序列。"@zh ;
+                 rdfs:label "工艺路线"@zh .
+
+
+###  http://example.org/mes-battery#Product
+mes:Product rdf:type owl:Class ;
+            rdfs:comment "产品定义（不是批次）。"@zh ;
+            rdfs:label "产品"@zh .
+
+
+###  http://example.org/mes-battery#ProductLot
+mes:ProductLot rdf:type owl:Class ;
+               rdfs:comment "生产出来的产品批次，追溯的下游端。"@zh ;
+               rdfs:label "产品批次"@zh .
+
+
+###  http://example.org/mes-battery#ProductionLine
+mes:ProductionLine rdf:type owl:Class ;
+                   rdfs:comment "车间下的生产线。"@zh ;
+                   rdfs:label "产线"@zh .
+
+
+###  http://example.org/mes-battery#QualityInspection
+mes:QualityInspection rdf:type owl:Class ;
+                      rdfs:comment "对产品批次的质量检验单。"@zh ;
+                      rdfs:label "质量检验"@zh .
+
+
+###  http://example.org/mes-battery#Roller
+mes:Roller rdf:type owl:Class ;
+           rdfs:subClassOf mes:Equipment ;
+           rdfs:label "辊压机"@zh .
+
+
+###  http://example.org/mes-battery#Separator
+mes:Separator rdf:type owl:Class ;
+              rdfs:subClassOf mes:Material ;
+              rdfs:label "隔膜"@zh .
+
+
+###  http://example.org/mes-battery#Slitter
+mes:Slitter rdf:type owl:Class ;
+            rdfs:subClassOf mes:Equipment ;
+            rdfs:label "分切机"@zh .
+
+
+###  http://example.org/mes-battery#Slurry
+mes:Slurry rdf:type owl:Class ;
+           rdfs:subClassOf mes:Material ;
+           rdfs:label "浆料"@zh .
+
+
+###  http://example.org/mes-battery#ThicknessOutOfSpec
+mes:ThicknessOutOfSpec rdf:type owl:Class ;
+                       rdfs:subClassOf mes:Defect ;
+                       rdfs:label "厚度超差"@zh .
+
+
+###  http://example.org/mes-battery#Winder
+mes:Winder rdf:type owl:Class ;
+           rdfs:subClassOf mes:Equipment ;
+           rdfs:label "卷绕机"@zh .
+
+
+###  http://example.org/mes-battery#WorkOrder
+mes:WorkOrder rdf:type owl:Class ;
+              rdfs:comment "生产工单，关联产品、产线与产出批次。"@zh ;
+              rdfs:label "工单"@zh .
+
+
+###  http://example.org/mes-battery#WorkStation
+mes:WorkStation rdf:type owl:Class ;
+                rdfs:comment "产线上的工位，设备安装在此。"@zh ;
+                rdfs:label "工位"@zh .
+
+
+###  http://example.org/mes-battery#Workshop
+mes:Workshop rdf:type owl:Class ;
+             rdfs:comment "工厂下的生产车间。"@zh ;
+             rdfs:label "车间"@zh .
+
+
+#################################################################
+#    Individuals
+#################################################################
+
+###  http://example.org/mes-battery/data/ALM-COAT-01
+mesd:ALM-COAT-01 rdf:type owl:NamedIndividual ,
+                          mes:Alarm ;
+                 mes:code "ALM-20261201-0932" ;
+                 mes:endTime "2026-12-01T10:05:00+08:00"^^xsd:dateTime ;
+                 mes:message "模头压力波动超过阈值，可能导致面密度不均"@zh ;
+                 mes:name "涂布机模头压力异常"@zh ;
+                 mes:severity "MAJOR" ;
+                 mes:startTime "2026-12-01T09:32:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/ALM-ROLL-01
+mesd:ALM-ROLL-01 rdf:type owl:NamedIndividual ,
+                          mes:Alarm ;
+                 mes:code "ALM-20261201-1030" ;
+                 mes:endTime "2026-12-01T11:10:00+08:00"^^xsd:dateTime ;
+                 mes:message "辊缝位置偏移 0.004mm"@zh ;
+                 mes:name "辊压机辊缝偏移"@zh ;
+                 mes:severity "MINOR" ;
+                 mes:startTime "2026-12-01T10:30:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/CELL-LOT-A01
+mesd:CELL-LOT-A01 rdf:type owl:NamedIndividual ,
+                           mes:ProductLot ;
+                  mes:derivedFromLot mesd:LOT-AN-2611-02 ,
+                                     mesd:LOT-CU-2611-01 ,
+                                     mesd:LOT-EL-2611-04 ,
+                                     mesd:LOT-SEP-2611-03 ;
+                  mes:hasInspection mesd:QI-A01-01 ;
+                  mes:producedOnLine mesd:Line-LFP01 ;
+                  mes:lotNo "CELL-LOT-2612-A01" ;
+                  mes:name "电芯批次 A01"@zh ;
+                  mes:status "RELEASED" .
+
+
+###  http://example.org/mes-battery/data/CELL-LOT-A02
+mesd:CELL-LOT-A02 rdf:type owl:NamedIndividual ,
+                           mes:ProductLot ;
+                  mes:derivedFromLot mesd:LOT-AN-2611-02 ,
+                                     mesd:LOT-CU-2611-01 ,
+                                     mesd:LOT-EL-2611-04 ,
+                                     mesd:LOT-SEP-2611-03 ;
+                  mes:hasInspection mesd:QI-A02-01 ,
+                                    mesd:QI-A02-02 ;
+                  mes:producedOnLine mesd:Line-LFP01 ;
+                  mes:lotNo "CELL-LOT-2612-A02" ;
+                  mes:name "电芯批次 A02"@zh ;
+                  mes:status "HOLD" .
+
+
+###  http://example.org/mes-battery/data/CELL-LOT-A03
+mesd:CELL-LOT-A03 rdf:type owl:NamedIndividual ,
+                           mes:ProductLot ;
+                  mes:derivedFromLot mesd:LOT-AN-2611-02 ,
+                                     mesd:LOT-CU-2611-01 ,
+                                     mesd:LOT-EL-2611-04 ,
+                                     mesd:LOT-SEP-2611-03 ;
+                  mes:hasInspection mesd:QI-A03-01 ;
+                  mes:producedOnLine mesd:Line-LFP01 ;
+                  mes:lotNo "CELL-LOT-2612-A03" ;
+                  mes:name "电芯批次 A03"@zh ;
+                  mes:status "RELEASED" .
+
+
+###  http://example.org/mes-battery/data/Cell-LFP280
+mesd:Cell-LFP280 rdf:type owl:NamedIndividual ,
+                          mes:Cell ;
+                 mes:hasRoute mesd:Route-LFP-STD ;
+                 mes:chemistry "LFP" ;
+                 mes:code "CELL-LFP-280" ;
+                 mes:name "280Ah 方形磷酸铁锂电芯"@zh ;
+                 mes:nominalCapacityAh 280.0 ;
+                 mes:nominalVoltageV 3.2 .
+
+
+###  http://example.org/mes-battery/data/DEF-A02-01
+mesd:DEF-A02-01 rdf:type owl:NamedIndividual ,
+                         mes:CoatingScratch ;
+                mes:causedByEquipment mesd:EQ-COAT-01 ;
+                mes:code "DEF-A02-01" ;
+                mes:defectCount 12 ;
+                mes:name "涂布划痕"@zh ;
+                mes:severity "MAJOR" .
+
+
+###  http://example.org/mes-battery/data/DEF-A02-02
+mesd:DEF-A02-02 rdf:type owl:NamedIndividual ,
+                         mes:ThicknessOutOfSpec ;
+                mes:causedByEquipment mesd:EQ-ROLL-01 ;
+                mes:code "DEF-A02-02" ;
+                mes:defectCount 8 ;
+                mes:name "极片厚度超差"@zh ;
+                mes:severity "MAJOR" .
+
+
+###  http://example.org/mes-battery/data/DEF-A02-03
+mesd:DEF-A02-03 rdf:type owl:NamedIndividual ,
+                         mes:LowCapacity ;
+                mes:causedByEquipment mesd:EQ-FORM-01 ;
+                mes:code "DEF-A02-03" ;
+                mes:defectCount 5 ;
+                mes:name "容量偏低"@zh ;
+                mes:severity "CRITICAL" .
+
+
+###  http://example.org/mes-battery/data/EQ-COAT-01
+mesd:EQ-COAT-01 rdf:type owl:NamedIndividual ,
+                         mes:Coater ;
+                mes:hasAlarm mesd:ALM-COAT-01 ;
+                mes:code "EQ-COAT-01" ;
+                mes:name "涂布机01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/EQ-FILL-01
+mesd:EQ-FILL-01 rdf:type owl:NamedIndividual ,
+                         mes:ElectrolyteFiller ;
+                mes:code "EQ-FILL-01" ;
+                mes:name "注液机01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/EQ-FORM-01
+mesd:EQ-FORM-01 rdf:type owl:NamedIndividual ,
+                         mes:FormationCabinet ;
+                mes:code "EQ-FORM-01" ;
+                mes:name "化成分容柜01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/EQ-ROLL-01
+mesd:EQ-ROLL-01 rdf:type owl:NamedIndividual ,
+                         mes:Roller ;
+                mes:hasAlarm mesd:ALM-ROLL-01 ;
+                mes:code "EQ-ROLL-01" ;
+                mes:name "辊压机01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/EQ-SLIT-01
+mesd:EQ-SLIT-01 rdf:type owl:NamedIndividual ,
+                         mes:Slitter ;
+                mes:code "EQ-SLIT-01" ;
+                mes:name "分切机01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/EQ-TEST-01
+mesd:EQ-TEST-01 rdf:type owl:NamedIndividual ,
+                         mes:CellTester ;
+                mes:code "EQ-TEST-01" ;
+                mes:name "电芯测试柜01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/EQ-WIND-01
+mesd:EQ-WIND-01 rdf:type owl:NamedIndividual ,
+                         mes:Winder ;
+                mes:code "EQ-WIND-01" ;
+                mes:name "卷绕机01"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/Factory-HD01
+mesd:Factory-HD01 rdf:type owl:NamedIndividual ,
+                           mes:Factory ;
+                  mes:hasWorkshop mesd:Workshop-CELL01 ;
+                  mes:code "HD01" ;
+                  mes:name "华东一号基地"@zh ;
+                  mes:status "ACTIVE" .
+
+
+###  http://example.org/mes-battery/data/LOT-AN-2611-02
+mesd:LOT-AN-2611-02 rdf:type owl:NamedIndividual ,
+                             mes:MaterialLot ;
+                    mes:lotOfMaterial mesd:MAT-AN-SLURRY ;
+                    mes:lotNo "LOT-AN-2611-02" ;
+                    mes:name "负极浆料批次 2611-02"@zh ;
+                    mes:status "CONSUMED" .
+
+
+###  http://example.org/mes-battery/data/LOT-CU-2611-01
+mesd:LOT-CU-2611-01 rdf:type owl:NamedIndividual ,
+                             mes:MaterialLot ;
+                    mes:lotOfMaterial mesd:MAT-CU-SLURRY ;
+                    mes:lotNo "LOT-CU-2611-01" ;
+                    mes:name "正极浆料批次 2611-01"@zh ;
+                    mes:status "CONSUMED" .
+
+
+###  http://example.org/mes-battery/data/LOT-CUS-2612-01
+mesd:LOT-CUS-2612-01 rdf:type owl:NamedIndividual ,
+                              mes:MaterialLot ;
+                     mes:lotOfMaterial mesd:MAT-CU-SHEET ;
+                     mes:lotNo "LOT-CUS-2612-01" ;
+                     mes:name "正极片批次 2612-01"@zh ;
+                     mes:status "CONSUMED" .
+
+
+###  http://example.org/mes-battery/data/LOT-EL-2611-04
+mesd:LOT-EL-2611-04 rdf:type owl:NamedIndividual ,
+                             mes:MaterialLot ;
+                    mes:lotOfMaterial mesd:MAT-EL ;
+                    mes:lotNo "LOT-EL-2611-04" ;
+                    mes:name "电解液批次 2611-04"@zh ;
+                    mes:status "CONSUMED" .
+
+
+###  http://example.org/mes-battery/data/LOT-JR-2612-02
+mesd:LOT-JR-2612-02 rdf:type owl:NamedIndividual ,
+                             mes:MaterialLot ;
+                    mes:lotOfMaterial mesd:MAT-JR ;
+                    mes:lotNo "LOT-JR-2612-02" ;
+                    mes:name "卷芯批次 2612-02"@zh ;
+                    mes:status "CONSUMED" .
+
+
+###  http://example.org/mes-battery/data/LOT-SEP-2611-03
+mesd:LOT-SEP-2611-03 rdf:type owl:NamedIndividual ,
+                              mes:MaterialLot ;
+                     mes:lotOfMaterial mesd:MAT-SEP ;
+                     mes:lotNo "LOT-SEP-2611-03" ;
+                     mes:name "隔膜批次 2611-03"@zh ;
+                     mes:status "CONSUMED" .
+
+
+###  http://example.org/mes-battery/data/Line-CYL01
+mesd:Line-CYL01 rdf:type owl:NamedIndividual ,
+                         mes:ProductionLine ;
+                mes:code "L-CYL01" ;
+                mes:name "圆柱电芯产线"@zh ;
+                mes:status "IDLE" .
+
+
+###  http://example.org/mes-battery/data/Line-LFP01
+mesd:Line-LFP01 rdf:type owl:NamedIndividual ,
+                         mes:ProductionLine ;
+                mes:hasStation mesd:ST-COAT ,
+                               mesd:ST-FILL ,
+                               mesd:ST-FORM ,
+                               mesd:ST-ROLL ,
+                               mesd:ST-SLIT ,
+                               mesd:ST-TEST ,
+                               mesd:ST-WIND ;
+                mes:code "L-LFP01" ;
+                mes:name "方壳电芯产线"@zh ;
+                mes:status "RUNNING" .
+
+
+###  http://example.org/mes-battery/data/MAT-AN-SHEET
+mesd:MAT-AN-SHEET rdf:type owl:NamedIndividual ,
+                           mes:ElectrodeSheet ;
+                  mes:code "MAT-AN-SHEET" ;
+                  mes:name "负极片"@zh .
+
+
+###  http://example.org/mes-battery/data/MAT-AN-SLURRY
+mesd:MAT-AN-SLURRY rdf:type owl:NamedIndividual ,
+                            mes:Slurry ;
+                   mes:code "MAT-AN-SLURRY" ;
+                   mes:name "负极浆料"@zh .
+
+
+###  http://example.org/mes-battery/data/MAT-CU-SHEET
+mesd:MAT-CU-SHEET rdf:type owl:NamedIndividual ,
+                           mes:ElectrodeSheet ;
+                  mes:code "MAT-CU-SHEET" ;
+                  mes:name "正极片"@zh .
+
+
+###  http://example.org/mes-battery/data/MAT-CU-SLURRY
+mesd:MAT-CU-SLURRY rdf:type owl:NamedIndividual ,
+                            mes:Slurry ;
+                   mes:code "MAT-CU-SLURRY" ;
+                   mes:name "正极浆料"@zh .
+
+
+###  http://example.org/mes-battery/data/MAT-EL
+mesd:MAT-EL rdf:type owl:NamedIndividual ,
+                     mes:Electrolyte ;
+            mes:code "MAT-EL" ;
+            mes:name "电解液"@zh .
+
+
+###  http://example.org/mes-battery/data/MAT-JR
+mesd:MAT-JR rdf:type owl:NamedIndividual ,
+                     mes:JellyRoll ;
+            mes:code "MAT-JR" ;
+            mes:name "卷芯"@zh .
+
+
+###  http://example.org/mes-battery/data/MAT-SEP
+mesd:MAT-SEP rdf:type owl:NamedIndividual ,
+                      mes:Separator ;
+             mes:code "MAT-SEP" ;
+             mes:name "隔膜"@zh .
+
+
+###  http://example.org/mes-battery/data/Module-M01
+mesd:Module-M01 rdf:type owl:NamedIndividual ,
+                         mes:Module ;
+                mes:hasComponent mesd:Cell-LFP280 ;
+                mes:code "MOD-1P4S-280" ;
+                mes:name "1P4S 模组"@zh .
+
+
+###  http://example.org/mes-battery/data/OP-Li
+mesd:OP-Li rdf:type owl:NamedIndividual ,
+                    mes:Operator ;
+           mes:code "OP-0027" ;
+           mes:name "李工"@zh .
+
+
+###  http://example.org/mes-battery/data/OP-Zhang
+mesd:OP-Zhang rdf:type owl:NamedIndividual ,
+                       mes:Operator ;
+              mes:code "OP-0012" ;
+              mes:name "张工"@zh .
+
+
+###  http://example.org/mes-battery/data/OP10
+mesd:OP10 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP20 ;
+          mes:code "OP10" ;
+          mes:name "匀浆"@zh .
+
+
+###  http://example.org/mes-battery/data/OP100
+mesd:OP100 rdf:type owl:NamedIndividual ,
+                    mes:Operation ;
+           mes:code "OP100" ;
+           mes:name "检测"@zh .
+
+
+###  http://example.org/mes-battery/data/OP20
+mesd:OP20 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP30 ;
+          mes:code "OP20" ;
+          mes:name "涂布"@zh .
+
+
+###  http://example.org/mes-battery/data/OP30
+mesd:OP30 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP40 ;
+          mes:code "OP30" ;
+          mes:name "辊压"@zh .
+
+
+###  http://example.org/mes-battery/data/OP40
+mesd:OP40 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP50 ;
+          mes:code "OP40" ;
+          mes:name "分切"@zh .
+
+
+###  http://example.org/mes-battery/data/OP50
+mesd:OP50 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP60 ;
+          mes:code "OP50" ;
+          mes:name "卷绕"@zh .
+
+
+###  http://example.org/mes-battery/data/OP60
+mesd:OP60 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP70 ;
+          mes:code "OP60" ;
+          mes:name "激光焊接"@zh .
+
+
+###  http://example.org/mes-battery/data/OP70
+mesd:OP70 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP80 ;
+          mes:code "OP70" ;
+          mes:name "注液"@zh .
+
+
+###  http://example.org/mes-battery/data/OP80
+mesd:OP80 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP90 ;
+          mes:code "OP80" ;
+          mes:name "化成"@zh .
+
+
+###  http://example.org/mes-battery/data/OP90
+mesd:OP90 rdf:type owl:NamedIndividual ,
+                   mes:Operation ;
+          mes:nextOperation mesd:OP100 ;
+          mes:code "OP90" ;
+          mes:name "分容"@zh .
+
+
+###  http://example.org/mes-battery/data/OR-A01-OP20
+mesd:OR-A01-OP20 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A01-COAT ;
+                 mes:inWorkOrder mesd:WO-2612-001 ;
+                 mes:ofOperation mesd:OP20 ;
+                 mes:onEquipment mesd:EQ-COAT-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T09:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T08:20:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A01-OP30
+mesd:OR-A01-OP30 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A01-ROLL ;
+                 mes:inWorkOrder mesd:WO-2612-001 ;
+                 mes:ofOperation mesd:OP30 ;
+                 mes:onEquipment mesd:EQ-ROLL-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T09:50:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T09:10:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A01-OP70
+mesd:OR-A01-OP70 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A01-FILL ;
+                 mes:inWorkOrder mesd:WO-2612-001 ;
+                 mes:ofOperation mesd:OP70 ;
+                 mes:onEquipment mesd:EQ-FILL-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T14:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T13:00:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A01-OP80
+mesd:OR-A01-OP80 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A01-FORM ;
+                 mes:inWorkOrder mesd:WO-2612-001 ;
+                 mes:ofOperation mesd:OP80 ;
+                 mes:onEquipment mesd:EQ-FORM-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T19:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T15:00:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A02-OP20
+mesd:OR-A02-OP20 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A02-COAT ;
+                 mes:inWorkOrder mesd:WO-2612-002 ;
+                 mes:ofOperation mesd:OP20 ;
+                 mes:onEquipment mesd:EQ-COAT-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T10:20:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T09:40:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A02-OP30
+mesd:OR-A02-OP30 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A02-ROLL ;
+                 mes:inWorkOrder mesd:WO-2612-002 ;
+                 mes:ofOperation mesd:OP30 ;
+                 mes:onEquipment mesd:EQ-ROLL-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T11:20:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T10:40:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A02-OP70
+mesd:OR-A02-OP70 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A02-FILL ;
+                 mes:inWorkOrder mesd:WO-2612-002 ;
+                 mes:ofOperation mesd:OP70 ;
+                 mes:onEquipment mesd:EQ-FILL-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T15:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T14:00:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A02-OP80
+mesd:OR-A02-OP80 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A02-FORM ;
+                 mes:inWorkOrder mesd:WO-2612-002 ;
+                 mes:ofOperation mesd:OP80 ;
+                 mes:onEquipment mesd:EQ-FORM-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-01T20:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-01T16:00:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A03-OP20
+mesd:OR-A03-OP20 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A03-COAT ;
+                 mes:inWorkOrder mesd:WO-2612-003 ;
+                 mes:ofOperation mesd:OP20 ;
+                 mes:onEquipment mesd:EQ-COAT-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-02T09:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-02T08:20:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A03-OP30
+mesd:OR-A03-OP30 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A03-ROLL ;
+                 mes:inWorkOrder mesd:WO-2612-003 ;
+                 mes:ofOperation mesd:OP30 ;
+                 mes:onEquipment mesd:EQ-ROLL-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-02T09:50:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-02T09:10:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A03-OP70
+mesd:OR-A03-OP70 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A03-FILL ;
+                 mes:inWorkOrder mesd:WO-2612-003 ;
+                 mes:ofOperation mesd:OP70 ;
+                 mes:onEquipment mesd:EQ-FILL-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-02T14:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-02T13:00:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/OR-A03-OP80
+mesd:OR-A03-OP80 rdf:type owl:NamedIndividual ,
+                          mes:OperationRecord ;
+                 mes:hasParameter mesd:PRM-A03-FORM ;
+                 mes:inWorkOrder mesd:WO-2612-003 ;
+                 mes:ofOperation mesd:OP80 ;
+                 mes:onEquipment mesd:EQ-FORM-01 ;
+                 mes:operatedBy mesd:OP-Zhang ;
+                 mes:endTime "2026-12-02T19:00:00+08:00"^^xsd:dateTime ;
+                 mes:startTime "2026-12-02T15:00:00+08:00"^^xsd:dateTime .
+
+
+###  http://example.org/mes-battery/data/PRM-A01-COAT
+mesd:PRM-A01-COAT rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 160.0 ;
+                  mes:name "涂布面密度"@zh ;
+                  mes:unit "g/m2" ;
+                  mes:upperLimit 170.0 ;
+                  mes:value 165.2 .
+
+
+###  http://example.org/mes-battery/data/PRM-A01-FILL
+mesd:PRM-A01-FILL rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 700.0 ;
+                  mes:name "注液量"@zh ;
+                  mes:unit "g" ;
+                  mes:upperLimit 740.0 ;
+                  mes:value 720.0 .
+
+
+###  http://example.org/mes-battery/data/PRM-A01-FORM
+mesd:PRM-A01-FORM rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 135.0 ;
+                  mes:name "化成电流"@zh ;
+                  mes:unit "A" ;
+                  mes:upperLimit 145.0 ;
+                  mes:value 140.0 .
+
+
+###  http://example.org/mes-battery/data/PRM-A01-ROLL
+mesd:PRM-A01-ROLL rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 0.100 ;
+                  mes:name "辊压厚度"@zh ;
+                  mes:unit "mm" ;
+                  mes:upperLimit 0.110 ;
+                  mes:value 0.105 .
+
+
+###  http://example.org/mes-battery/data/PRM-A02-COAT
+mesd:PRM-A02-COAT rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 160.0 ;
+                  mes:name "涂布面密度"@zh ;
+                  mes:unit "g/m2" ;
+                  mes:upperLimit 170.0 ;
+                  mes:value 158.6 .
+
+
+###  http://example.org/mes-battery/data/PRM-A02-FILL
+mesd:PRM-A02-FILL rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 700.0 ;
+                  mes:name "注液量"@zh ;
+                  mes:unit "g" ;
+                  mes:upperLimit 740.0 ;
+                  mes:value 715.0 .
+
+
+###  http://example.org/mes-battery/data/PRM-A02-FORM
+mesd:PRM-A02-FORM rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 135.0 ;
+                  mes:name "化成电流"@zh ;
+                  mes:unit "A" ;
+                  mes:upperLimit 145.0 ;
+                  mes:value 138.0 .
+
+
+###  http://example.org/mes-battery/data/PRM-A02-ROLL
+mesd:PRM-A02-ROLL rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 0.100 ;
+                  mes:name "辊压厚度"@zh ;
+                  mes:unit "mm" ;
+                  mes:upperLimit 0.110 ;
+                  mes:value 0.112 .
+
+
+###  http://example.org/mes-battery/data/PRM-A03-COAT
+mesd:PRM-A03-COAT rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 160.0 ;
+                  mes:name "涂布面密度"@zh ;
+                  mes:unit "g/m2" ;
+                  mes:upperLimit 170.0 ;
+                  mes:value 163.8 .
+
+
+###  http://example.org/mes-battery/data/PRM-A03-FILL
+mesd:PRM-A03-FILL rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 700.0 ;
+                  mes:name "注液量"@zh ;
+                  mes:unit "g" ;
+                  mes:upperLimit 740.0 ;
+                  mes:value 722.0 .
+
+
+###  http://example.org/mes-battery/data/PRM-A03-FORM
+mesd:PRM-A03-FORM rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 135.0 ;
+                  mes:name "化成电流"@zh ;
+                  mes:unit "A" ;
+                  mes:upperLimit 145.0 ;
+                  mes:value 141.0 .
+
+
+###  http://example.org/mes-battery/data/PRM-A03-ROLL
+mesd:PRM-A03-ROLL rdf:type owl:NamedIndividual ,
+                           mes:ProcessParameter ;
+                  mes:lowerLimit 0.100 ;
+                  mes:name "辊压厚度"@zh ;
+                  mes:unit "mm" ;
+                  mes:upperLimit 0.110 ;
+                  mes:value 0.104 .
+
+
+###  http://example.org/mes-battery/data/Pack-P01
+mesd:Pack-P01 rdf:type owl:NamedIndividual ,
+                       mes:Pack ;
+              mes:hasComponent mesd:Module-M01 ;
+              mes:code "PACK-100KWH" ;
+              mes:name "100kWh 电池包"@zh .
+
+
+###  http://example.org/mes-battery/data/QI-A01-01
+mesd:QI-A01-01 rdf:type owl:NamedIndividual ,
+                        mes:QualityInspection ;
+               mes:inspectedBy mesd:OP-Li ;
+               mes:code "QI-20261202-A01-01" ;
+               mes:defectQty 0 ;
+               mes:inspectedQty 498 ;
+               mes:inspectionTime "2026-12-02T09:00:00+08:00"^^xsd:dateTime ;
+               mes:name "A01 批次检验"@zh ;
+               mes:result "PASS" .
+
+
+###  http://example.org/mes-battery/data/QI-A02-01
+mesd:QI-A02-01 rdf:type owl:NamedIndividual ,
+                        mes:QualityInspection ;
+               mes:hasDefect mesd:DEF-A02-01 ,
+                             mesd:DEF-A02-02 ,
+                             mesd:DEF-A02-03 ;
+               mes:inspectedBy mesd:OP-Li ;
+               mes:code "QI-20261202-A02-01" ;
+               mes:defectQty 25 ;
+               mes:inspectedQty 487 ;
+               mes:inspectionTime "2026-12-02T10:00:00+08:00"^^xsd:dateTime ;
+               mes:name "A02 批次首检"@zh ;
+               mes:result "FAIL" .
+
+
+###  http://example.org/mes-battery/data/QI-A02-02
+mesd:QI-A02-02 rdf:type owl:NamedIndividual ,
+                        mes:QualityInspection ;
+               mes:hasDefect mesd:DEF-A02-01 ,
+                             mesd:DEF-A02-02 ,
+                             mesd:DEF-A02-03 ;
+               mes:inspectedBy mesd:OP-Li ;
+               mes:code "QI-20261203-A02-02" ;
+               mes:defectQty 25 ;
+               mes:inspectedQty 487 ;
+               mes:inspectionTime "2026-12-03T10:00:00+08:00"^^xsd:dateTime ;
+               mes:name "A02 批次复检"@zh ;
+               mes:result "FAIL" .
+
+
+###  http://example.org/mes-battery/data/QI-A03-01
+mesd:QI-A03-01 rdf:type owl:NamedIndividual ,
+                        mes:QualityInspection ;
+               mes:inspectedBy mesd:OP-Li ;
+               mes:code "QI-20261203-A03-01" ;
+               mes:defectQty 0 ;
+               mes:inspectedQty 400 ;
+               mes:inspectionTime "2026-12-03T09:00:00+08:00"^^xsd:dateTime ;
+               mes:name "A03 批次检验"@zh ;
+               mes:result "PASS" .
+
+
+###  http://example.org/mes-battery/data/Route-LFP-STD
+mesd:Route-LFP-STD rdf:type owl:NamedIndividual ,
+                            mes:ProcessRoute ;
+                   mes:hasOperation mesd:OP10 ,
+                                    mesd:OP100 ,
+                                    mesd:OP20 ,
+                                    mesd:OP30 ,
+                                    mesd:OP40 ,
+                                    mesd:OP50 ,
+                                    mesd:OP60 ,
+                                    mesd:OP70 ,
+                                    mesd:OP80 ,
+                                    mesd:OP90 ;
+                   mes:code "RT-LFP-STD-V3" ;
+                   mes:name "方壳电芯标准工艺路线 V3"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-COAT
+mesd:ST-COAT rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-COAT-01 ;
+             mes:code "ST-COAT" ;
+             mes:name "涂布工位"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-FILL
+mesd:ST-FILL rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-FILL-01 ;
+             mes:code "ST-FILL" ;
+             mes:name "注液工位"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-FORM
+mesd:ST-FORM rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-FORM-01 ;
+             mes:code "ST-FORM" ;
+             mes:name "化成分容工位"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-ROLL
+mesd:ST-ROLL rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-ROLL-01 ;
+             mes:code "ST-ROLL" ;
+             mes:name "辊压工位"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-SLIT
+mesd:ST-SLIT rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-SLIT-01 ;
+             mes:code "ST-SLIT" ;
+             mes:name "分切工位"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-TEST
+mesd:ST-TEST rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-TEST-01 ;
+             mes:code "ST-TEST" ;
+             mes:name "电芯测试工位"@zh .
+
+
+###  http://example.org/mes-battery/data/ST-WIND
+mesd:ST-WIND rdf:type owl:NamedIndividual ,
+                      mes:WorkStation ;
+             mes:hasEquipment mesd:EQ-WIND-01 ;
+             mes:code "ST-WIND" ;
+             mes:name "卷绕工位"@zh .
+
+
+###  http://example.org/mes-battery/data/WO-2612-001
+mesd:WO-2612-001 rdf:type owl:NamedIndividual ,
+                          mes:WorkOrder ;
+                 mes:consumesLot mesd:LOT-AN-2611-02 ,
+                                 mesd:LOT-CU-2611-01 ,
+                                 mesd:LOT-CUS-2612-01 ,
+                                 mesd:LOT-EL-2611-04 ,
+                                 mesd:LOT-JR-2612-02 ,
+                                 mesd:LOT-SEP-2611-03 ;
+                 mes:executedOnLine mesd:Line-LFP01 ;
+                 mes:forProduct mesd:Cell-LFP280 ;
+                 mes:producesLot mesd:CELL-LOT-A01 ;
+                 mes:code "WO-20261201-001" ;
+                 mes:completedQty 498 ;
+                 mes:endTime "2026-12-01T20:00:00+08:00"^^xsd:dateTime ;
+                 mes:name "12月1日方壳电芯工单001"@zh ;
+                 mes:plannedQty 500 ;
+                 mes:startTime "2026-12-01T08:00:00+08:00"^^xsd:dateTime ;
+                 mes:status "COMPLETED" .
+
+
+###  http://example.org/mes-battery/data/WO-2612-002
+mesd:WO-2612-002 rdf:type owl:NamedIndividual ,
+                          mes:WorkOrder ;
+                 mes:consumesLot mesd:LOT-AN-2611-02 ,
+                                 mesd:LOT-CU-2611-01 ,
+                                 mesd:LOT-CUS-2612-01 ,
+                                 mesd:LOT-EL-2611-04 ,
+                                 mesd:LOT-JR-2612-02 ,
+                                 mesd:LOT-SEP-2611-03 ;
+                 mes:executedOnLine mesd:Line-LFP01 ;
+                 mes:forProduct mesd:Cell-LFP280 ;
+                 mes:producesLot mesd:CELL-LOT-A02 ;
+                 mes:code "WO-20261201-002" ;
+                 mes:completedQty 487 ;
+                 mes:endTime "2026-12-01T21:00:00+08:00"^^xsd:dateTime ;
+                 mes:name "12月1日方壳电芯工单002"@zh ;
+                 mes:plannedQty 500 ;
+                 mes:startTime "2026-12-01T08:30:00+08:00"^^xsd:dateTime ;
+                 mes:status "COMPLETED" .
+
+
+###  http://example.org/mes-battery/data/WO-2612-003
+mesd:WO-2612-003 rdf:type owl:NamedIndividual ,
+                          mes:WorkOrder ;
+                 mes:consumesLot mesd:LOT-AN-2611-02 ,
+                                 mesd:LOT-CU-2611-01 ,
+                                 mesd:LOT-EL-2611-04 ,
+                                 mesd:LOT-SEP-2611-03 ;
+                 mes:executedOnLine mesd:Line-LFP01 ;
+                 mes:forProduct mesd:Cell-LFP280 ;
+                 mes:producesLot mesd:CELL-LOT-A03 ;
+                 mes:code "WO-20261202-003" ;
+                 mes:completedQty 400 ;
+                 mes:endTime "2026-12-02T20:00:00+08:00"^^xsd:dateTime ;
+                 mes:name "12月2日方壳电芯工单003"@zh ;
+                 mes:plannedQty 400 ;
+                 mes:startTime "2026-12-02T08:00:00+08:00"^^xsd:dateTime ;
+                 mes:status "COMPLETED" .
+
+
+###  http://example.org/mes-battery/data/Workshop-CELL01
+mesd:Workshop-CELL01 rdf:type owl:NamedIndividual ,
+                              mes:Workshop ;
+                     mes:hasLine mesd:Line-CYL01 ,
+                                 mesd:Line-LFP01 ;
+                     mes:code "WS-CELL01" ;
+                     mes:name "电芯一车间"@zh ;
+                     mes:status "ACTIVE" .
+
+
+#################################################################
+#    检验标准（PDF 要求项：检验标准）
+#
+#    背景：此前检验单只有 result(PASS/FAIL) 一个裸字符串，没有「按什么标准判定」的依据，
+#    Agent 查证时自己也指出了这一点。4 个标准的上下限/单位直接取自现有 12 条工艺参数
+#    采集记录里互不相同的 4 组规格，未杜撰任何业务数值。
+#################################################################
+
+###  http://example.org/mes-battery#InspectionStandard
+mes:InspectionStandard rdf:type owl:Class ;
+                         rdfs:comment "检验的判定依据：检验项、标准上下限与单位、适用产品、判定方式。"@zh ;
+                         rdfs:label "检验标准"@zh .
+
+###  http://example.org/mes-battery#inspectedAgainst
+mes:inspectedAgainst rdf:type owl:ObjectProperty ;
+                      rdfs:domain mes:QualityInspection ;
+                      rdfs:range mes:InspectionStandard ;
+                      rdfs:label "检验依据"@zh .
+
+###  http://example.org/mes-battery#appliesToProduct
+mes:appliesToProduct rdf:type owl:ObjectProperty ;
+                      rdfs:domain mes:InspectionStandard ;
+                      rdfs:range mes:Product ;
+                      rdfs:label "适用产品"@zh .
+
+###  http://example.org/mes-battery#judgementMethod
+mes:judgementMethod rdf:type owl:DatatypeProperty ;
+                     rdfs:range xsd:string ;
+                     rdfs:label "判定方式"@zh .
+
+###  http://example.org/mes-battery/data/STD-COAT-DENSITY
+mesd:STD-COAT-DENSITY rdf:type owl:NamedIndividual ,
+                                    mes:InspectionStandard ;
+                       mes:code "STD-COAT-DENSITY" ;
+                       mes:name "涂布面密度检验标准"@zh ;
+                       mes:upperLimit 170.0 ;
+                       mes:lowerLimit 160.0 ;
+                       mes:unit "g/m2" ;
+                       mes:judgementMethod "按工艺参数上下限判定，超出上下限即判不合格"@zh ;
+                       mes:appliesToProduct mesd:Cell-LFP280 .
+
+###  http://example.org/mes-battery/data/STD-ROLL-THICK
+mesd:STD-ROLL-THICK rdf:type owl:NamedIndividual ,
+                                 mes:InspectionStandard ;
+                    mes:code "STD-ROLL-THICK" ;
+                    mes:name "辊压厚度检验标准"@zh ;
+                    mes:upperLimit 0.110 ;
+                    mes:lowerLimit 0.100 ;
+                    mes:unit "mm" ;
+                    mes:judgementMethod "按工艺参数上下限判定，超出上下限即判不合格"@zh ;
+                    mes:appliesToProduct mesd:Cell-LFP280 .
+
+###  http://example.org/mes-battery/data/STD-FILL-AMOUNT
+mesd:STD-FILL-AMOUNT rdf:type owl:NamedIndividual ,
+                                mes:InspectionStandard ;
+                     mes:code "STD-FILL-AMOUNT" ;
+                     mes:name "注液量检验标准"@zh ;
+                     mes:upperLimit 740.0 ;
+                     mes:lowerLimit 700.0 ;
+                     mes:unit "g" ;
+                     mes:judgementMethod "按工艺参数上下限判定，超出上下限即判不合格"@zh ;
+                     mes:appliesToProduct mesd:Cell-LFP280 .
+
+###  http://example.org/mes-battery/data/STD-FORM-CURRENT
+mesd:STD-FORM-CURRENT rdf:type owl:NamedIndividual ,
+                                 mes:InspectionStandard ;
+                     mes:code "STD-FORM-CURRENT" ;
+                     mes:name "化成电流检验标准"@zh ;
+                     mes:upperLimit 145.0 ;
+                     mes:lowerLimit 135.0 ;
+                     mes:unit "A" ;
+                     mes:judgementMethod "按工艺参数上下限判定，超出上下限即判不合格"@zh ;
+                     mes:appliesToProduct mesd:Cell-LFP280 .
+
+###  http://example.org/mes-battery/data/QI-A01-01
+mesd:QI-A01-01 mes:inspectedAgainst mesd:STD-COAT-DENSITY ,
+                                     mesd:STD-ROLL-THICK ,
+                                     mesd:STD-FILL-AMOUNT ,
+                                     mesd:STD-FORM-CURRENT .
+
+###  http://example.org/mes-battery/data/QI-A02-01
+mesd:QI-A02-01 mes:inspectedAgainst mesd:STD-COAT-DENSITY ,
+                                     mesd:STD-ROLL-THICK ,
+                                     mesd:STD-FILL-AMOUNT ,
+                                     mesd:STD-FORM-CURRENT .
+
+###  http://example.org/mes-battery/data/QI-A02-02
+mesd:QI-A02-02 mes:inspectedAgainst mesd:STD-COAT-DENSITY ,
+                                     mesd:STD-ROLL-THICK ,
+                                     mesd:STD-FILL-AMOUNT ,
+                                     mesd:STD-FORM-CURRENT .
+
+###  http://example.org/mes-battery/data/QI-A03-01
+mesd:QI-A03-01 mes:inspectedAgainst mesd:STD-COAT-DENSITY ,
+                                     mesd:STD-ROLL-THICK ,
+                                     mesd:STD-FILL-AMOUNT ,
+                                     mesd:STD-FORM-CURRENT .
+
+
+###  Generated by the OWL API (version 4.5.29.2024-05-13T12:11:03Z) https://github.com/owlcs/owlapi

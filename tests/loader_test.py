@@ -49,13 +49,13 @@ def main() -> None:
     ttl = loader.DEFAULT_TTL
 
     ttl_n, n1 = loader.load(ttl_path=ttl, dsn=dsn)
-    check("T10 首次灌库 810 行", ttl_n == 810 and n1 == 810, f"ttl={ttl_n} db={n1}")
+    check("T10 首次灌库 963 行", ttl_n == 963 and n1 == 963, f"ttl={ttl_n} db={n1}")
 
     _ttl_n, n2 = loader.load(ttl_path=ttl, dsn=dsn)
     check("T10 重复灌库行数不增（ON CONFLICT DO NOTHING）", n2 == n1, f"db={n2}")
 
     _ttl_n, n3 = loader.load(ttl_path=ttl, dsn=dsn, reset=True)
-    check("T10 --reset 后重灌行数一致", n3 == 810, f"db={n3}")
+    check("T10 --reset 后重灌行数一致", n3 == 963, f"db={n3}")
 
     # T12 保真：行数不变不代表 lang/datatype 没被丢成 ''，必须单独比对
     t_lang, t_dt = ttl_counts(ttl)

@@ -10,10 +10,10 @@
 在**既有本体层**之上加的一个问答 Agent：
 
 ```
-ontology/mes-battery.ttl          ← 本体模型（38 类 / 47 属性 / 86 实例）
+ontology/mes-battery.ttl          ← 本体模型（39 类 / 50 属性 / 90 实例）
         │  mes_ontology/loader.py（SHACL 校验 → 建表 → 授权 → 幂等写入）
         ▼
-PostgreSQL 16  (triples 表)        ← 物化视图，810 行
+PostgreSQL 16  (triples 表)        ← 物化视图，963 行
         ▲
         │  mes_ontology/store.py（SQL 通路 + Ontop SPARQL 通路，同一份数据不复制）
 mes_ontology/server.py             ← MCP 收口 Server：9 个只读工具
@@ -189,10 +189,15 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 
 > ⚠️ **跑 `pytest tests/` 前注意基线**：`tests/loader_test.py` 用的是**工作树里的**
 > `ontology/mes-battery.ttl`，且灌库是「只增不删」。如果工作树的 TTL 与库内基线
-> （810 行）不一致，这条测试会把库漂到 TTL 的行数并因 810 断言失败而退出，
-> `pytest` 则在收集期直接 `INTERNALERROR`。
+> （963 行）不一致，这条测试会把库漂到 TTL 的行数并因 963 断言失败而退出。
 > 验证基线请用**干净 worktree**（TTL 与库内一致），或先
 > `python -m mes_ontology.loader --ttl <基线TTL> --reset` 恢复。
+>
+> ℹ️ **pytest 只收集包装层**：`pyproject.toml` 里钉了 `python_files = ["test_suite.py"]`。
+> 原因：pytest 8 的默认 `python_files` 含 `*_test.py`，会在**收集期导入**这些脚本并执行它们的
+> 模块级 `main()`（`loader_test` 于是提前 TRUNCATE 重灌，基线不一致时直接 `INTERNALERROR`）；
+> pytest 9 又改了默认值，两版行为不一致。钉死收集范围后，CI 行为不再随 pytest 版本漂移，
+> 任何 `tests/test_*.py` 临时脚本也不会被直接导入（例如带本机绝对路径的那种）。
 
 `tests/agent_test.py` 覆盖：
 
