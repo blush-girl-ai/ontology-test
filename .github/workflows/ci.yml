@@ -61,27 +61,23 @@ jobs:
 
       # pg 与 ontop 都用 compose 拉起，与本地环境同一套编排；
       # ontop 的驱动在构建期从 Maven Central 下载并校验 sha256。
-      - name: 起 PostgreSQL 与 Ontop
-        run: |
-          docker compose up -d pg
-          docker compose up -d --build ontop
+      - name: 起 PostgreSQL
+        run: docker compose up -d --wait --wait-timeout 120 pg
 
-      - name: 等待 Ontop 端点就绪
-        run: |
-          for i in $(seq 1 60); do
-            if curl -sf "http://127.0.0.1:8080/sparql?query=ASK%20%7B%7D" >/dev/null; then
-              echo "Ontop 已就绪（第 $i 次探测）"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Ontop 120s 内未就绪"
-          docker compose logs ontop
-          exit 1
-
-      # init 脚本只在空卷首次初始化时执行 → CI 里角色与默认权限是齐的
+      # 顺序很关键：Ontop 启动时会**校验映射能否落到真实表上**，
+      # 而 triples 表是 loader 建的。反过来的话 Ontop 直接崩：
+      #   Cannot find relation "public"."triples" (available choices: [])
+      # 本地环境不会暴露这个问题——表早就建好了；只有空库的 CI 才会。
       - name: 灌库（SHACL 校验 → 建表 → 授权 → 幂等写入）
         run: python -m mes_ontology.loader
+
+      - name: 起 Ontop
+        run: docker compose up -d --build --wait --wait-timeout 180 ontop
+
+      - name: 端点连通性自检
+        run: |
+          curl -sf "http://127.0.0.1:8080/sparql?query=ASK%20%7B%7D" -o /dev/null
+          echo "SPARQL 端点可达"
 
       - name: 跑测试（pytest）
         run: pytest tests/ -v
