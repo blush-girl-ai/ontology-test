@@ -1,8 +1,9 @@
 # 本体数据接入 Agent 的收口接口（初版 demo）
 
-把本体数据（TTL）灌进 PostgreSQL，用一个 **MCP Server（stdio，9 个只读工具）** 作为 Agent 访问本体的**收口接口**，配一份测试本体和一张轻量关系图。你在 VSCode / PyCharm 里直接测。
+把本体数据（TTL）灌进 PostgreSQL，用一个 **MCP Server（stdio，14 个只读工具）** 作为 Agent 访问本体的**收口接口**，配一份测试本体和一张轻量关系图。你在 VSCode / PyCharm 里直接测。
 
 - 测试数据：MES 新能源电池测试本体（`ontology/mes-battery.ttl`，40 类 / 53 属性 / 106 实例 / 1073 三元组，SHACL 合规）
+- 第二个数据源：bat2024 关系库 schema 本体（`ontology/bat2024-ontology.ttl`，446,464 三元组 / 1,766 类 / 5,385 外键关系，**独立库**，见 §1.1）
 - 后续换成公司本体知识库：换 TTL 重灌即可，接口不变（见 §9）
 
 > 设计依据与取舍见 `docs/03-方案-PG收口版.md`；可行性与商用结论见 `docs/02-架构评审-可行性与商用.md`；
@@ -21,12 +22,13 @@
 > .\.venv\Scripts\python.exe -m mes_agent.app            # → http://127.0.0.1:8000/
 > ```
 >
-> Agent **不自己写 SQL、不自己解析 TTL**：它经由上面那 9 个只读 MCP 工具访问本体数据，
+> Agent **不自己写 SQL、不自己解析 TTL**：它经由上面那 14 个只读 MCP 工具访问本体数据，
 > 因此"本体建模 → PostgreSQL → 自然语言转换"这条链是唯一事实来源。
 >
 > - 使用文档：`docs/06-Agent交付使用文档.md`
 > - 方案 + 反手搓审计全记录：`docs/05-Agent方案与交付.md`
 > - 本体落库到 PG + 自然语言转换落地（含「为何不加 Apache AGE」的论证）：`docs/07-本体落库与自然语言转换.md`
+> - bat2024 关系库 schema 本体接入（数据库隔离）：`docs/08-bat2024-schema本体接入.md`
 
 ---
 
@@ -34,7 +36,7 @@
 
 ```
                        ┌──────────────────────────────────────────┐
-   Agent ──MCP(stdio)─┤ mes_ontology/server.py   9 个只读工具      │
+   Agent ──MCP(stdio)─┤ mes_ontology/server.py  14 个只读工具      │
                        └───┬──────────────────────────┬───────────┘
                            │ SQL 通路                │ SPARQL 通路
                            ▼                        ▼
@@ -44,6 +46,35 @@
                            └──── 只读执行 ──────────┘
                             数据不复制、不落 RDF 副本
 ```
+
+### 1.1 两个物理隔离的数据源
+
+| 数据源 | 库 | 语义 | 工具 | 规模 |
+| --- | --- | --- | --- | --- |
+| `mes` | `ontology` | 业务语义（批次 / 工单 / 工艺参数 / 检验项） | `schema_overview` `find_entities` `describe_entity` `trace_lot` `out_of_spec_params` `graph_view` `readonly_sql` `sparql_query` `entities_by_type` | 1,073 三元组 / 40 类 |
+| `bat2024` | `ontology_bat2024` | 物理结构语义（表 / 列 / 外键） | `schema_stats` `schema_search` `schema_class_detail` `schema_property_detail` `schema_table_map` | 446,464 三元组 / 1,766 类 |
+
+**隔离是物理的，不是约定**：两个 PostgreSQL 库、两套只读授权、两套 DSN 环境变量
+（`MES_DSN` / `BAT2024_DSN`）、两个命名空间（`http://example.org/mes-battery#` /
+`urn:bat2024:onto:`）。查询必须显式带 `source`，未注册的数据源直接报错，**不静默回落**。
+
+为什么不合并到一张表：bat2024 有 1,766 类 / 52,487 数据属性，
+`schema_overview` 会变成 1,800+ 类，既撑爆 LLM 上下文，也会让既有断言与 CI 全崩。
+
+灌第二个库：
+
+```powershell
+# 建库（空卷首次初始化时 docker/init/02-bat2024-db.sql 自动完成；已有卷手动补建）
+docker exec mes-ontology-pg psql -U postgres -d postgres -c "CREATE DATABASE ontology_bat2024;"
+# 灌数据（这份本体没有 SHACL 形状文件，所以 --no-validate）
+.\.venv\Scripts\python.exe -m mes_ontology.loader `
+    --ttl ontology\bat2024-ontology.ttl `
+    --dsn "host=127.0.0.1 port=5434 dbname=ontology_bat2024 user=postgres password=mes-demo" `
+    --no-validate
+```
+
+汇报用统计：`.\.venv\Scripts\python.exe tools\bat2024_report.py --out docs\bat2024-schema-report.md`
+
 
 | 通路 | 工具 | 特点 |
 | --- | --- | --- |
@@ -91,7 +122,7 @@ stdio MCP Server 的工作方式是：**客户端自己拉起子进程**，通�
 - 在 PyCharm / VSCode 的「运行」窗口直接 Run `server.py` → 进程起来后就在等 stdin，
   **控制台空白、一直挂着，这是正常的，不是报错**。那个进程没有任何客户端连接，谁也调不到它的工具。
 - 正确做法：让**客户端**去拉起它。VSCode 已配好 `.vscode/mcp.json`：
-  命令面板 **MCP: List Servers → mes-ontology → Start**，然后在 Copilot Chat 的 Agent 模式下就能看到 9 个工具。
+  命令面板 **MCP: List Servers → mes-ontology → Start**，然后在 Copilot Chat 的 Agent 模式下就能看到 14 个工具。
 
 **PyCharm** 里同理：在 PyCharm 的 MCP 客户端配置里（AI Assistant / Junie 的 MCP 设置）填一个 stdio server：
 
@@ -162,15 +193,16 @@ stdio MCP Server 的工作方式是：**客户端自己拉起子进程**，通�
 ```
 compose.yaml                  compose 项目 mes-ontology：pg + pgadmin + ontop
 docker/init/01-roles.sql      只读角色 + 默认权限 + REVOKE TEMP + 角色级超时
+docker/init/02-bat2024-db.sql 第二个数据源的库（bat2024 schema 本体），同款只读授权
 docker/pgadmin/servers.json   pgAdmin 预注册连接（host=pg）
 docker/ontop/                 Ontop 配置与生成物（TBox + .obda 映射 + 踩坑记录）
 docker/ontop/Dockerfile       Ontop 镜像构建：多阶段下载并校验 PostgreSQL JDBC 驱动
 docker/ontop/.dockerignore    构建上下文只留 Dockerfile（本体/映射运行期挂载）
 .github/workflows/ci.yml      GitHub Actions：compose 校验 + 映射同步校验 + pytest 集成
-ontology/                     测试本体 TTL + SHACL shapes
+ontology/                     测试本体 TTL + SHACL shapes（mes-battery / bat2024）
 mes_ontology/__init__.py
-mes_ontology/store.py         共享查询模块：DDL、SQL、SPARQL、整形、超时封装、多结果集
-mes_ontology/server.py        MCP 收口 Server（stdio，9 个同步工具）
+mes_ontology/store.py         共享查询模块：DDL、SQL、SPARQL、整形、超时封装、数据源注册表
+mes_ontology/server.py        MCP 收口 Server（stdio，14 个同步工具）
 mes_ontology/loader.py        TTL → PG：建表 → 显式授权 → 幂等写入
 mes_ontology/export_graph.py  导出可视化 JSON / JS
 web/view.html                 vis-network 页面
@@ -179,9 +211,11 @@ tests/smoke_test.py           T0–T9 + T11/T13/T14/T16/T17
 tests/stdio_test.py           真实 stdio 子进程握手
 tests/loader_test.py          T10 幂等 + T12 保真
 tests/ontology_test.py        T18 本体一致性（TTL 层，只读文件不连库）
+tests/schema_test.py          S19 数据源隔离 + schema 本体形状（第二个库缺失时整体 SKIP）
 tests/agent_test.py           Agent 端到端（真实 LLM + 真实 MCP）
 tests/test_suite.py           pytest 包装层：把上面几个脚本当子进程跑（CI 用）
 tools/ontology_probe.py       本体速查脚本：直接对 TTL 跑 SPARQL（不连库、不被 pytest 收集）
+tools/bat2024_report.py       bat2024 schema 本体汇报统计（生成 docs/bat2024-schema-report.md）
 .vscode/mcp.json              VSCode 接入配置
 docs/                         方案、架构评审、代码实现讲解
 ```
@@ -353,7 +387,7 @@ git checkout feature/ontop-hardening
 
 | 用例 | 内容 | 落在哪 |
 | --- | --- | --- |
-| T0 | 授权时序：只读角色可读（1073 行）；**9 个工具**全部注册且带 `output_schema` | `smoke_test.py` |
+| T0 | 授权时序：只读角色可读（1073 行）；**14 个工具**全部注册且带 `output_schema` | `smoke_test.py` |
 | T1 | `schema_overview` 40 类 / 53 属性，含中文标签、父子关系、定义域/值域 | `smoke_test.py` |
 | T2 | A02 forward `distinct_lots=6`，每行带 `paths`，不漏 `LOT-CUS-2612-01` | `smoke_test.py` |
 | T3 | `LOT-CUS-2612-01` backward 走 `consumesLot` 返回 A01/A02；两路皆空时 `note` 明说 | `smoke_test.py` |

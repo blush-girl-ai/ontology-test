@@ -67,9 +67,15 @@ async def main() -> None:
                 "readonly_sql",
                 "sparql_query",
                 "entities_by_type",
+                # schema 语义组（数据源 = bat2024，与 MES 演示库物理隔离）
+                "schema_stats",
+                "schema_search",
+                "schema_class_detail",
+                "schema_property_detail",
+                "schema_table_map",
             ]
         )
-        check("T0 9 个工具全部注册", names == expected, str(names))
+        check("T0 14 个工具全部注册", names == expected, str(names))
         check(
             "T0 全部带 output_schema",
             all(getattr(t, "output_schema", None) for t in tools.tools),

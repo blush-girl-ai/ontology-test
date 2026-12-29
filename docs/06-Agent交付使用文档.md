@@ -16,7 +16,7 @@ ontology/mes-battery.ttl          ← 本体模型（40 类 / 53 属性 / 106 �
 PostgreSQL 16  (triples 表)        ← 物化视图，1073 行
         ▲
         │  mes_ontology/store.py（SQL 通路 + Ontop SPARQL 通路，同一份数据不复制）
-mes_ontology/server.py             ← MCP 收口 Server：9 个只读工具
+mes_ontology/server.py             ← MCP 收口 Server：14 个只读工具
         │  stdio
         ▼
 ★ mes_agent/ （本次新增）★        ← DeepSeek 驱动的 Agent + 可观测前端
@@ -166,8 +166,8 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 
 | 层 | 措施 |
 | --- | --- |
-| 数据只读 | Agent 只能经既有 9 个**只读**工具访问数据；**不新增任何写工具** |
-| 工具收口 | 对话面用官方 `ToolFilterStatic` 只暴露 **7 个模板工具**；`readonly_sql` / `sparql_query` 两个裸查询逃生舱不进对话（留给人工排障） |
+| 数据只读 | Agent 只能经 14 个**只读**工具访问数据（9 个业务语义 + 5 个 schema 语义）；**不新增任何写工具** |
+| 工具收口 | 对话面用官方 `ToolFilterStatic` 只暴露 **12 个模板工具**；`readonly_sql` / `sparql_query` 两个裸查询逃生舱不进对话（留给人工排障） |
 | 密钥 | 只从环境变量读；不入库、不进日志、不进 `/api/health` 响应 |
 | 网络 | 默认只监听 `127.0.0.1`，不上公网 |
 | 前端 XSS | 回答用 `marked` 渲染后经 `DOMPurify` 消毒（本体值理论上可含 HTML） |
@@ -208,7 +208,7 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 
 | 用例 | 断言 |
 | --- | --- |
-| A0 | 对话面只暴露 7 个模板工具，两个逃生舱不可见 |
+| A0 | 对话面只暴露 12 个模板工具，两个逃生舱不可见 |
 | A1 | 事件序列完整（`run_start` → … → `run_end`） |
 | A2 | 工具调用按 `call_id` 正确配对；带工具名、入参、耗时；usage > 0 |
 | A3 | 回答非空且**来自本体数据**（设备台数 = 7） |

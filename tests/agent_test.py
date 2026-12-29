@@ -72,8 +72,8 @@ async def main() -> None:
         tools = await agent.list_tools()
         names = sorted(t["name"] for t in tools)
         check(
-            "A0 对话面只暴露 7 个模板工具",
-            len(names) == 7 and not (set(BLOCKED_TOOLS) & set(names)),
+            "A0 对话面只暴露 12 个模板工具",
+            len(names) == 12 and not (set(BLOCKED_TOOLS) & set(names)),
             str(names),
         )
 

@@ -31,6 +31,7 @@ TESTS_DIR = os.path.join(ROOT, "tests")
 
 SCRIPTS = [
     "ontology_test.py",
+    "schema_test.py",
     "smoke_test.py",
     "stdio_test.py",
     "loader_test.py",

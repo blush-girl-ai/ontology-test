@@ -1,10 +1,18 @@
-"""MCP 收口 Server（stdio）：9 个只读工具。
+"""MCP 收口 Server（stdio）：14 个只读工具。
 
 全部工具用 `@server.tool(structured_output=True)` + 返回注解 `-> dict`
 （实测：裸 dict 默认无结构化输出；无返回注解 + True 会在注册期抛 InvalidSignature）。
 
 统一 `-> dict` 会让 output_schema 退化为 `{"type":"object","additionalProperties":true}`，
 等于放弃字段级契约 —— 本步接受该退化（README 已写明），后续可用 TypedDict 升级。
+
+工具分两组，对应**两个物理隔离的 PostgreSQL 库**：
+
+- 业务语义组（9 个）：读 MES 演示库（`ontology`）—— 批次/工单/工艺参数/检验项。
+- schema 语义组（5 个）：读 bat2024 关系库 schema 本体（`ontology_bat2024`）——
+  类=物理表、对象属性=外键、数据属性=字段；**不含业务数据**。
+
+跨库查询不做：隔离是刻意的，串库会让 Agent 把两种语义混着答。
 """
 
 from __future__ import annotations
@@ -159,6 +167,89 @@ def sparql_query(sparql: str) -> dict:
 @_guard
 def entities_by_type(type_iri: str, limit: int = 50) -> dict:
     return store.entities_by_type(type_iri, limit)
+
+
+# --------------------------------------------------------------------------
+# schema 本体工具组（数据源 = bat2024，与 MES 演示库**物理隔离**）
+# --------------------------------------------------------------------------
+# 这组工具读的是**另一个 PostgreSQL 库**（ontology_bat2024）里的另一份本体：
+# 从关系库物理 schema 推断出的概念 schema —— 类=物理表、对象属性=外键、数据属性=字段。
+# 它**不含业务数据**（个体只有 10 个），所以没有「查实例」的工具，只有 schema 检索。
+#
+# 为什么单独一组而不是给 schema_overview 加个 source 参数：
+# 两个库的语义完全不同（业务语义 vs schema 语义），返回结构也不一样
+# （MES 返回 name/code/lotNo，schema 返回表名/列名/外键）。
+# 混成一个工具会让 Agent 在两种语义间误选字段。
+#
+# source 参数一律显式保留：数据源是隔离边界，调用方必须知道自己在问哪个库。
+
+
+@server.tool(
+    description=(
+        "**bat2024 关系库 schema 本体**的规模摘要（另一个库，与 MES 演示库隔离）。"
+        "返回类/对象属性/数据属性/个体/物理表的数量、映射风格分布与所属库 schema。"
+        "想知道「这份关系库 schema 有多大」先调它 —— 输出很小，不会撑爆上下文。"
+    ),
+    structured_output=True,
+)
+@_guard
+def schema_stats(source: str = "bat2024") -> dict:
+    return store.schema_stats(source)
+
+
+@server.tool(
+    description=(
+        "在 bat2024 schema 本体里按关键词检索类（物理表）与属性（字段/外键）。"
+        "关键词同时匹配中文标签、英文名、物理表名、字段名与注释；"
+        "kind 可取 class / object_property / datatype_property / all。"
+        "例：查工序相关的表用 keyword='工序'，查某字段用 keyword='WIPORDERNO'。"
+    ),
+    structured_output=True,
+)
+@_guard
+def schema_search(
+    keyword: str, kind: str = "all", limit: int = 30, source: str = "bat2024"
+) -> dict:
+    return store.schema_search(keyword, kind, limit, source)
+
+
+@server.tool(
+    description=(
+        "查看 bat2024 schema 本体里一个**类**（= 一张物理表）的详情："
+        "中文名、物理表名、所属库 schema、主键、字段清单与外键关系。"
+        "iri 传完整 IRI，例如 urn:bat2024:onto:BatWipOrder（用 schema_search 拿）。"
+    ),
+    structured_output=True,
+)
+@_guard
+def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
+    return store.schema_class_detail(iri, source)
+
+
+@server.tool(
+    description=(
+        "查看 bat2024 schema 本体里一个**属性**（= 字段或外键关系）的详情："
+        "所属表/目标表、字段名、类型、外键的起止列与观测基数（1:N / N:M）。"
+        "iri 传完整 IRI，例如 urn:bat2024:onto:CrossDockLink_Uom。"
+    ),
+    structured_output=True,
+)
+@_guard
+def schema_property_detail(iri: str, source: str = "bat2024") -> dict:
+    return store.schema_property_detail(iri, source)
+
+
+@server.tool(
+    description=(
+        "按**物理表名**反查 bat2024 schema 本体：这张表对应哪个类、中文名是什么、"
+        "主键是什么、它连着哪些表（出向外键）、哪些表连着它（入向外键）。"
+        "做「关系库 → 本体」落库分析时的入口工具。"
+    ),
+    structured_output=True,
+)
+@_guard
+def schema_table_map(keyword: str, limit: int = 10, source: str = "bat2024") -> dict:
+    return store.schema_table_map(keyword, limit, source)
 
 
 if __name__ == "__main__":

@@ -131,15 +131,19 @@ final_output: 你好
 > 上一版方案 §7 声称「不手写 SSE 帧格式」，前提是「前端用原生 EventSource」——该前提本身不成立，
 > 所以该断言当时是空的。本版把前提换成一个**实测存在的成熟库**，断言才真正成立。
 
-### 2.2 对话场景只暴露 7 个模板工具（官方 `ToolFilterStatic`）
+### 2.2 对话场景只暴露模板工具（官方 `ToolFilterStatic`）
 
 首轮审计额外指出（**本轮已实测复现**）：`readonly_sql` / `sparql_query` 两个裸查询逃生舱一旦暴露给
 LLM，模型会**自发**去用——实测跑「厂里有哪些设备？」时，模型连续自发调用了 `sparql_query` 两次。
 而两路语义不等价：裸 SQL 查 `rdf:type = mes:Equipment` 得 **0 条**（Equipment 无直接实例），
 Ontop 的 `entities_by_type` 得 **7 条**（含子类推理）→ 验收标准 §8 #3「与工具直查一致」会出现口径分歧。
 
-**本版处置**：用 SDK 官方 `ToolFilterStatic(blocked_tool_names=[...])` 只向对话暴露 7 个模板工具，
+**本版处置**：用 SDK 官方 `ToolFilterStatic(blocked_tool_names=[...])` 只向对话暴露模板工具，
 两个逃生舱保留给人工排障（不进对话，也就不进 Agent 的工具面）。
+
+> 工具数随版本变化：本节写作时是 9 个注册 → 7 个进对话面；
+> 加入 bat2024 schema 语义组（5 个）后是 **14 个注册 → 12 个进对话面**（见 `docs/08`）。
+> 下面的实测证据是当时（9→7）的留档。
 
 **实测证据**（`.probe/verify_filter.py`）：
 

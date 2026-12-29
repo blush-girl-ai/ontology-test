@@ -33,6 +33,11 @@ OWL = "http://www.w3.org/2002/07/owl#"
 XSD = "http://www.w3.org/2001/XMLSchema#"
 MES = "http://example.org/mes-battery#"
 
+# bat2024 本体：从关系库物理 schema 推断出的**概念 schema**。
+# 词汇在 urn:bat2024:onto:，物理映射（表/列/外键）在 urn:bat2024:phys:。
+BAT2024_ONTO = "urn:bat2024:onto:"
+BAT2024_PHYS = "urn:bat2024:phys:"
+
 RDF_TYPE = RDF + "type"
 P_NAME = MES + "name"
 P_CODE = MES + "code"
@@ -55,6 +60,9 @@ VOCAB_LIKE = (MES + "%", "http://www.w3.org/%")
 # 限额
 # --------------------------------------------------------------------------
 DEFAULT_DSN = "host=127.0.0.1 port=5434 dbname=ontology user=ontology_ro password=ro-demo"
+DEFAULT_DSN_BAT2024 = (
+    "host=127.0.0.1 port=5434 dbname=ontology_bat2024 user=ontology_ro password=ro-demo"
+)
 DEFAULT_TIMEOUT = 3.0
 
 # --- SPARQL 数据层（Ontop）：把同一份 PG 数据暴露成可做子类推理的知识图谱端点 ---
@@ -90,8 +98,78 @@ CREATE INDEX IF NOT EXISTS triples_o_idx ON triples (o);
 """
 
 
+# --------------------------------------------------------------------------
+# 数据源（数据库隔离）
+# --------------------------------------------------------------------------
+# 一个数据源 = **一个独立的 PostgreSQL 库 + 一份独立本体 + 一套独立命名空间**。
+#
+# 隔离是物理的，不是约定：不同库、不同只读授权、不同 DSN 环境变量。
+# 查询必须显式带 `source`，没有「默认连到哪个库」的隐式继承 —— 想跨库就必须写出来。
+#
+# 为什么必须分库（不是分表、不是分前缀）：
+# - bat2024 有 1766 类 / 7036 对象属性 / 52487 数据属性；
+#   与 MES 演示本体（40 类 / 1073 条）混在一张 triples 表里，
+#   `schema_overview` 会变成 1800 类，既撑爆 LLM 上下文，也让既有断言与 CI 全崩。
+# - 一份库一份本体 = 一份事实来源；跨库 join 会被物理隔离挡住（好事：不会串味）。
+#
+# 新增数据源时：登记到 SOURCES，并给出独立的 DSN 环境变量 + 命名空间常量。
+DEFAULT_SOURCE = "mes"
+
+
+@dataclass(frozen=True)
+class Source:
+    key: str
+    label: str
+    dsn_env: str
+    default_dsn: str
+    namespace: str
+    kind: str  # "ontology"（业务语义） | "schema"（关系库 schema 语义）
+
+
+SOURCES: dict[str, Source] = {
+    "mes": Source(
+        key="mes",
+        label="MES 演示本体（业务语义：批次/工单/工艺参数/检验项）",
+        dsn_env="MES_DSN",
+        default_dsn=DEFAULT_DSN,
+        namespace=MES,
+        kind="ontology",
+    ),
+    "bat2024": Source(
+        key="bat2024",
+        label="bat2024 关系库 schema 本体（表/列/外键语义）",
+        dsn_env="BAT2024_DSN",
+        default_dsn=DEFAULT_DSN_BAT2024,
+        namespace=BAT2024_ONTO,
+        kind="schema",
+    ),
+}
+
+
+class UnknownSource(KeyError):
+    """请求了未注册的数据源。"""
+
+
+def resolve_source(source: str | None) -> Source:
+    """按 key 取数据源；未注册就抛 UnknownSource（不静默回落到默认库）。"""
+    key = (source or DEFAULT_SOURCE).strip()
+    try:
+        return SOURCES[key]
+    except KeyError:
+        raise UnknownSource(
+            f"未知数据源 {key!r}；已注册：{', '.join(sorted(SOURCES))}"
+        ) from None
+
+
+def dsn_for(source: str | None = DEFAULT_SOURCE) -> str:
+    """按数据源取 DSN（环境变量优先）。"""
+    src = resolve_source(source)
+    return os.environ.get(src.dsn_env, src.default_dsn)
+
+
 def dsn() -> str:
-    return os.environ.get("MES_DSN", DEFAULT_DSN)
+    """MES 演示库 DSN（历史接口保留；等价于 dsn_for("mes")）。"""
+    return dsn_for(DEFAULT_SOURCE)
 
 
 # --------------------------------------------------------------------------
@@ -122,14 +200,16 @@ def run_query(
     *,
     timeout: float | None = None,
     max_rows: int | None = None,
+    source: str = DEFAULT_SOURCE,
 ) -> Result:
     """执行一条只读 SQL。
 
     - `params is None` → 不带参数执行（psycopg3 此时支持多语句，逃生舱依赖这一点）；
-    - `max_rows` 给定时用 `fetchmany(max_rows + 1)` 探测截断，返回 `truncated`。
+    - `max_rows` 给定时用 `fetchmany(max_rows + 1)` 探测截断，返回 `truncated`；
+    - `source` 决定连哪个库（见 SOURCES）；默认仍是 MES 演示库，既有调用不受影响。
     """
     t = DEFAULT_TIMEOUT if timeout is None else timeout
-    conn = psycopg.connect(dsn(), autocommit=True)
+    conn = psycopg.connect(dsn_for(source), autocommit=True)
     timer = threading.Timer(t, conn.cancel)
     timer.start()
     try:
@@ -157,7 +237,11 @@ def run_query(
 
 
 def run_query_multi(
-    sql: str, *, timeout: float | None = None, max_rows: int | None = None
+    sql: str,
+    *,
+    timeout: float | None = None,
+    max_rows: int | None = None,
+    source: str = DEFAULT_SOURCE,
 ) -> list[Result]:
     """逃生舱专用：多语句时返回**全部**结果集。
 
@@ -166,7 +250,7 @@ def run_query_multi(
     `nextset()`，后续结果集会被**静默丢弃**，Agent 可能据此得出错误结论。
     """
     t = DEFAULT_TIMEOUT if timeout is None else timeout
-    conn = psycopg.connect(dsn(), autocommit=True)
+    conn = psycopg.connect(dsn_for(source), autocommit=True)
     timer = threading.Timer(t, conn.cancel)
     timer.start()
     try:
@@ -197,7 +281,9 @@ def run_query_multi(
 # 整形工具
 # --------------------------------------------------------------------------
 def local(iri: str) -> str:
-    """取 IRI 的本地名（`#` 或 `/` 之后的部分）。"""
+    """取 IRI 的本地名（`#` 或 `/` 之后的部分；`urn:` 取最后一段）。"""
+    if iri.startswith("urn:"):
+        return iri.rsplit(":", 1)[-1]
     return iri.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
 
 
@@ -703,11 +789,11 @@ def graph_view(identifier: str, depth: int = 2) -> dict:
 # --------------------------------------------------------------------------
 # 7. readonly_sql（逃生舱：不参数化、不做语句分类）
 # --------------------------------------------------------------------------
-def readonly_sql(sql: str) -> dict:
+def readonly_sql(sql: str, source: str = DEFAULT_SOURCE) -> dict:
     text = (sql or "").strip()
     if not text:
         return {"error": "empty_sql", "message": "sql 不能为空"}
-    sets = run_query_multi(text, max_rows=SQL_ROW_LIMIT)
+    sets = run_query_multi(text, max_rows=SQL_ROW_LIMIT, source=source)
     if not sets:
         return {
             "columns": [],
@@ -902,4 +988,636 @@ def entities_by_type(type_iri: str, limit: int = 50) -> dict:
             {"iri": r[0], "local_name": local(r[0]), "name": (r[1] if len(r) > 1 else None)}
             for r in rows
         ],
+    }
+
+
+# --------------------------------------------------------------------------
+# 9. schema 本体查询层（bat2024：关系库物理 schema 的概念化）
+# --------------------------------------------------------------------------
+# 这份本体**不是业务数据**，而是「关系库 → 概念 schema」的映射：
+#   类        = 一张物理表   （phys:tableName / phys:primaryKey / phys:schemaName）
+#   对象属性  = 一条外键关系  （phys:fromColumns → phys:toColumns，
+#                              mappingStyle = FOREIGN_KEY / JOIN_TABLE）
+#   数据属性  = 一个字段      （phys:columnName，rdfs:range = xsd 类型）
+#   个体      = 只有 10 个    → 这层**不做实例查询**，只做 schema 查询。
+#
+# 与 MES 演示库**物理隔离**（不同 PostgreSQL 库、不同 DSN、不同命名空间），
+# 见 SOURCES。查询必须显式传 source —— 不会「顺手」落到另一个库上。
+
+RDFS_LABEL = RDFS + "label"
+RDFS_COMMENT = RDFS + "comment"
+RDFS_DOMAIN = RDFS + "domain"
+RDFS_RANGE = RDFS + "range"
+SKOS_ALT_LABEL = "http://www.w3.org/2002/07/skos/core#altLabel"
+
+PHYS_TABLE_NAME = BAT2024_PHYS + "tableName"
+PHYS_COLUMN_NAME = BAT2024_PHYS + "columnName"
+PHYS_SCHEMA_NAME = BAT2024_PHYS + "schemaName"
+PHYS_PRIMARY_KEY = BAT2024_PHYS + "primaryKey"
+PHYS_MAPPING_STYLE = BAT2024_PHYS + "mappingStyle"
+PHYS_FROM_COLUMNS = BAT2024_PHYS + "fromColumns"
+PHYS_TO_COLUMNS = BAT2024_PHYS + "toColumns"
+PHYS_FROM_COLUMN_ORDER = BAT2024_PHYS + "fromColumnOrder"
+PHYS_TO_COLUMN_ORDER = BAT2024_PHYS + "toColumnOrder"
+PHYS_TO_TABLE_NAME = BAT2024_PHYS + "toTableName"
+PHYS_OBSERVED_CARDINALITY = BAT2024_PHYS + "observedCardinality"
+PHYS_JOIN_TABLE = BAT2024_PHYS + "joinTable"
+PHYS_JOIN_FROM_COLUMNS = BAT2024_PHYS + "joinFromColumns"
+PHYS_JOIN_TO_COLUMNS = BAT2024_PHYS + "joinToColumns"
+
+SCHEMA_KIND_TYPES = {
+    "class": OWL + "Class",
+    "object_property": OWL + "ObjectProperty",
+    "datatype_property": OWL + "DatatypeProperty",
+}
+SCHEMA_KIND_LABELS = {
+    "class": "类（物理表）",
+    "object_property": "对象属性（外键关系）",
+    "datatype_property": "数据属性（字段）",
+}
+# 检索结果的类别优先级：类最上（回答「有哪些表」），字段最下（动辄上千条）。
+SCHEMA_KIND_ORDER = {"class": 0, "object_property": 1, "datatype_property": 2}
+SCHEMA_KINDS = ("class", "object_property", "datatype_property")
+SCHEMA_MAX_LIMIT = 200
+SCHEMA_PROP_CAP = 60  # 单个类最多回多少条属性（字段多的表有 100+ 列）
+SCHEMA_COLUMN_CAP = 40  # 单个类最多回多少个字段名（LLM 上下文预算）
+SCHEMA_RELATION_CAP = 40  # 单张表最多回多少条外键关系
+SCHEMA_CANDIDATE_CAP = 4000  # 关键词候选集上限，防止 ILIKE 命中上万行
+
+
+def _kind_of_types(types: list[str]) -> str:
+    """按 rdf:type 判定词表类别，**字段优先**。
+
+    源本体里有 1,651 个属性同时被标成 ObjectProperty 与 DatatypeProperty
+    （全是主键列：既有 phys:columnName，又没有 phys:toTableName / mappingStyle）。
+    按 rdf:type 直接归类会把主键当成「外键关系」，凭空多出 1,651 条没有目标表的关系。
+    所以规则是：标了 DatatypeProperty 就是字段，否则才是关系。
+    """
+    if SCHEMA_KIND_TYPES["class"] in types:
+        return "class"
+    if SCHEMA_KIND_TYPES["datatype_property"] in types:
+        return "datatype_property"
+    if SCHEMA_KIND_TYPES["object_property"] in types:
+        return "object_property"
+    return "unknown"
+
+
+def _prop_kind(types: list[str]) -> str:
+    """属性归类：字段（column）还是关系（relation）。"""
+    kind = _kind_of_types(types)
+    if kind == "datatype_property":
+        return "column"
+    if kind == "object_property":
+        return "relation"
+    return "unknown"
+
+
+def _schema_source(source: str | None) -> tuple[Source | None, dict | None]:
+    """校验数据源。返回 `(src, error)`，二者必有其一为 None。"""
+    try:
+        src = resolve_source(source)
+    except UnknownSource as exc:
+        return None, {
+            "error": "unknown_source",
+            "message": exc.args[0],
+            "available_sources": sorted(SOURCES),
+        }
+    return src, None
+
+
+def _json_list(raw: str | None) -> list:
+    """把本体里存成 JSON 数组字面量的值解析成列表（解析失败就原样单元素返回）。"""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return [raw]
+    return parsed if isinstance(parsed, list) else [parsed]
+
+
+# --- 1. schema_stats：规模摘要（给 LLM 的第一眼，永远是小输出）---
+SQL_SCHEMA_COUNTS = """
+    SELECT
+      (SELECT count(*) FROM triples)                              AS triples,
+      (SELECT count(DISTINCT s) FROM triples)                      AS subjects,
+      (SELECT count(*) FROM triples WHERE p = %s AND o = %s)       AS classes,
+      (SELECT count(*) FROM triples WHERE p = %s AND o = %s)       AS object_properties,
+      (SELECT count(*) FROM triples WHERE p = %s AND o = %s)       AS datatype_properties,
+      (SELECT count(*) FROM triples WHERE p = %s AND o = %s)       AS individuals,
+      (SELECT count(DISTINCT o) FROM triples WHERE p = %s)         AS tables,
+      (SELECT count(DISTINCT o) FROM triples WHERE p = %s)         AS schemas
+"""
+
+SQL_SCHEMA_STYLE = """
+    SELECT o, count(*) FROM triples WHERE p = %s GROUP BY o ORDER BY 2 DESC
+"""
+
+SQL_SCHEMA_BY_SCHEMA = """
+    SELECT sc.o, count(*) FROM triples sc
+    JOIN triples ty ON ty.s = sc.s AND ty.p = %s AND ty.o = %s
+    WHERE sc.p = %s GROUP BY sc.o ORDER BY 2 DESC LIMIT %s
+"""
+
+
+def schema_stats(source: str = "bat2024") -> dict:
+    """schema 本体的规模摘要：类/属性/表/外键各多少。
+
+    只给计数与分布，**不吐全量清单** —— bat2024 有 1766 类 / 52487 数据属性，
+    全量返回会直接撑爆 LLM 上下文。要清单用 `schema_search`。
+    """
+    src, err = _schema_source(source)
+    if err:
+        return err
+    row = run_query(
+        SQL_SCHEMA_COUNTS,
+        (
+            RDF_TYPE,
+            OWL + "Class",
+            RDF_TYPE,
+            OWL + "ObjectProperty",
+            RDF_TYPE,
+            OWL + "DatatypeProperty",
+            RDF_TYPE,
+            OWL + "NamedIndividual",
+            PHYS_TABLE_NAME,
+            PHYS_SCHEMA_NAME,
+        ),
+        source=src.key,
+    ).rows[0]
+    styles = {
+        o: n
+        for o, n in run_query(
+            SQL_SCHEMA_STYLE, (PHYS_MAPPING_STYLE,), source=src.key
+        ).rows
+    }
+    by_schema = [
+        {"schema": o, "classes": n}
+        for o, n in run_query(
+            SQL_SCHEMA_BY_SCHEMA,
+            (RDF_TYPE, OWL + "Class", PHYS_SCHEMA_NAME, 20),
+            source=src.key,
+        ).rows
+    ]
+    relation_count = styles.get("FOREIGN_KEY", 0) + styles.get("JOIN_TABLE", 0)
+    return {
+        "source": src.key,
+        "source_label": src.label,
+        "source_kind": src.kind,
+        "namespace": src.namespace,
+        "triples": row[0],
+        "subjects": row[1],
+        "class_count": row[2],
+        "object_property_count": row[3],
+        "datatype_property_count": row[4],
+        "individual_count": row[5],
+        "table_count": row[6],
+        "schema_count": row[7],
+        "relation_count": relation_count,
+        "primary_key_column_count": row[3] - relation_count,
+        "mapping_styles": styles,
+        "classes_by_schema": by_schema,
+        "note": (
+            "类=物理表、对象属性=外键关系、数据属性=字段；"
+            "个体几乎为 0，这是 schema 本体，不含业务数据。"
+            f"注意：{row[3] - relation_count} 个主键列被同时标成 ObjectProperty 与 "
+            "DatatypeProperty（源本体如此），relation_count 才是真正的外键关系数。"
+        ),
+        "available_sources": sorted(SOURCES),
+    }
+
+
+# --- 2. schema_search：按关键词找类/属性（分页，小输出）---
+# 先在谓词索引上做关键词过滤，再回表取详情：
+# 直接对 triples 做 ILIKE + 多表 join 会扫 44.6 万行（实测 >3s，会被定时器取消）。
+SQL_SCHEMA_CANDIDATES = """
+    SELECT s FROM triples WHERE p = %s AND o ILIKE %s
+    UNION
+    SELECT s FROM triples WHERE p = %s AND o ILIKE %s
+    UNION
+    SELECT s FROM triples WHERE p = %s AND o ILIKE %s
+    UNION
+    SELECT s FROM triples WHERE p = %s AND o ILIKE %s
+    UNION
+    SELECT s FROM triples WHERE s LIKE %s AND s ILIKE %s
+    LIMIT %s
+"""
+
+SQL_SCHEMA_CANDIDATE_DETAIL = """
+    SELECT ty.s, ty.o, l.o, alt.o, cm.o, tbl.o
+    FROM triples ty
+    LEFT JOIN triples l   ON l.s   = ty.s AND l.p   = %s
+    LEFT JOIN triples alt ON alt.s = ty.s AND alt.p = %s
+    LEFT JOIN triples cm  ON cm.s  = ty.s AND cm.p  = %s
+    LEFT JOIN triples tbl ON tbl.s = ty.s AND tbl.p = %s
+    WHERE ty.p = %s AND ty.s = ANY(%s)
+    ORDER BY ty.s
+"""
+
+
+def schema_search(
+    keyword: str, kind: str = "all", limit: int = 30, source: str = "bat2024"
+) -> dict:
+    """按关键词搜索类/属性。
+
+    kind ∈ class | object_property | datatype_property | all。
+    关键词同时匹配：中文 label、英文 altLabel、物理表名、字段名、IRI 本地名、注释。
+    """
+    src, err = _schema_source(source)
+    if err:
+        return err
+    kw = (keyword or "").strip()
+    if not kw:
+        return {"error": "empty_keyword", "message": "keyword 不能为空"}
+    kind = (kind or "all").strip()
+    if kind not in ("all",) + SCHEMA_KINDS:
+        return {
+            "error": "bad_kind",
+            "message": f"kind 只能是 all / {' / '.join(SCHEMA_KINDS)}",
+        }
+    limit = max(1, min(int(limit), SCHEMA_MAX_LIMIT))
+    like = f"%{kw}%"
+    cands = run_query(
+        SQL_SCHEMA_CANDIDATES,
+        (
+            RDFS_LABEL,
+            like,
+            SKOS_ALT_LABEL,
+            like,
+            PHYS_TABLE_NAME,
+            like,
+            PHYS_COLUMN_NAME,
+            like,
+            src.namespace + "%",
+            like,
+            SCHEMA_CANDIDATE_CAP,
+        ),
+        source=src.key,
+    ).rows
+    if not cands:
+        return {
+            "source": src.key,
+            "keyword": kw,
+            "kind": kind,
+            "match_count": 0,
+            "matches": [],
+            "note": "没有命中；可换用中文 label、英文名或物理表名再试。",
+        }
+    iris = [r[0] for r in cands]
+    rows = run_query(
+        SQL_SCHEMA_CANDIDATE_DETAIL,
+        (RDFS_LABEL, SKOS_ALT_LABEL, RDFS_COMMENT, PHYS_TABLE_NAME, RDF_TYPE, iris),
+        source=src.key,
+    ).rows
+    # 同一主体可能有多个 rdf:type（主键列同时是 ObjectProperty 与 DatatypeProperty），
+    # 先按主体归并类型，再按「字段优先」定 kind，最后按请求的 kind 过滤。
+    by_subject: dict[str, dict] = {}
+    for s, o, label, alt, comment, table in rows:
+        entry = by_subject.setdefault(
+            s,
+            {
+                "types": [],
+                "label": label,
+                "alt_label": alt,
+                "comment": comment,
+                "table": table,
+            },
+        )
+        entry["types"].append(o)
+    out = []
+    for s, e in by_subject.items():
+        kind_key = _kind_of_types(e["types"])
+        if kind_key == "unknown":
+            continue
+        if kind != "all" and kind_key != kind:
+            continue
+        out.append(
+            {
+                "iri": s,
+                "name": local(s),
+                "kind": kind_key,
+                "kind_label": SCHEMA_KIND_LABELS.get(kind_key, kind_key),
+                "label": e["label"],
+                "alt_label": e["alt_label"],
+                "comment": (e["comment"][:160] if e["comment"] else None),
+                "table": e["table"],
+            }
+        )
+    out.sort(key=lambda m: (m["iri"]))
+    # 排序：先按类别（类 → 关系 → 字段），再按 IRI。
+    # 否则 kind=all 时会被上万个字段属性淹没（实测「WIPORDER」命中 1354 个字段 vs 33 个类），
+    # Agent 限 30 条就只看得到字段，看不到「有哪些表」。
+    out.sort(key=lambda m: (SCHEMA_KIND_ORDER.get(m["kind"], 9), m["iri"]))
+    return {
+        "source": src.key,
+        "keyword": kw,
+        "kind": kind,
+        "kind_label": SCHEMA_KIND_LABELS.get(kind, "全部"),
+        "match_count": len(out),
+        "truncated": len(out) > limit,
+        "matches": out[:limit],
+    }
+
+
+# --- 3. schema_class_detail：一个类（= 一张物理表）的详情 ---
+SQL_SCHEMA_SUBJECT = "SELECT p, o, o_kind FROM triples WHERE s = %s ORDER BY p, o"
+SQL_SCHEMA_DOMAIN_PROPS = (
+    "SELECT DISTINCT s FROM triples WHERE p = %s AND o = %s ORDER BY s LIMIT %s"
+)
+SQL_SCHEMA_PROP_FIELDS = """
+    SELECT s, p, o FROM triples
+    WHERE s = ANY(%s) AND p = ANY(%s)
+    ORDER BY s, p
+"""
+
+
+def _subject_facts(iri: str, source: str) -> dict[str, list[str]]:
+    facts: dict[str, list[str]] = {}
+    for p, o, _kind in run_query(
+        SQL_SCHEMA_SUBJECT, (iri,), source=source
+    ).rows:
+        facts.setdefault(p, []).append(o)
+    return facts
+
+
+def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
+    """一个类（物理表）的详情：中文名、物理表名、主键、字段与外键。"""
+    src, err = _schema_source(source)
+    if err:
+        return err
+    key = (iri or "").strip()
+    if not key:
+        return {"error": "empty_iri", "message": "iri 不能为空"}
+    facts = _subject_facts(key, src.key)
+    if not facts:
+        return {"error": "not_found", "message": f"未找到 IRI：{key}"}
+    if SCHEMA_KIND_TYPES["class"] not in facts.get(RDF_TYPE, []):
+        return {
+            "error": "not_a_class",
+            "message": f"{key} 不是类（改用 schema_property_detail 查属性）",
+            "types": [local(t) for t in facts.get(RDF_TYPE, [])],
+        }
+
+    prop_iris = [
+        r[0]
+        for r in run_query(
+            SQL_SCHEMA_DOMAIN_PROPS,
+            (RDFS_DOMAIN, key, SCHEMA_PROP_CAP + 1),
+            source=src.key,
+        ).rows
+    ]
+    truncated = len(prop_iris) > SCHEMA_PROP_CAP
+    prop_iris = prop_iris[:SCHEMA_PROP_CAP]
+    prop_facts: dict[str, dict[str, list[str]]] = {}
+    if prop_iris:
+        wanted = [
+            RDF_TYPE,
+            RDFS_LABEL,
+            RDFS_RANGE,
+            PHYS_COLUMN_NAME,
+            PHYS_MAPPING_STYLE,
+            PHYS_TO_TABLE_NAME,
+            PHYS_FROM_COLUMNS,
+            PHYS_TO_COLUMNS,
+            PHYS_OBSERVED_CARDINALITY,
+            PHYS_JOIN_TABLE,
+        ]
+        for s, p, o in run_query(
+            SQL_SCHEMA_PROP_FIELDS, (prop_iris, wanted), source=src.key
+        ).rows:
+            prop_facts.setdefault(s, {}).setdefault(p, []).append(o)
+
+    columns, relations = [], []
+    for s, f in prop_facts.items():
+        kind = _prop_kind(f.get(RDF_TYPE, []))
+        if kind == "column":
+            columns.append(
+                {
+                    "column": (f.get(PHYS_COLUMN_NAME) or f.get(RDFS_LABEL) or [None])[0],
+                    # 只给类型短名（xsd:integer），完整 IRI 对建模没有额外信息量
+                    "type": local((f.get(RDFS_RANGE) or [""])[0]) or None,
+                }
+            )
+        elif kind == "relation":
+            relations.append(
+                {
+                    "iri": s,
+                    "name": local(s),
+                    "target": (f.get(RDFS_RANGE) or [None])[0],
+                    "target_table": (f.get(PHYS_TO_TABLE_NAME) or [None])[0],
+                    "mapping_style": (f.get(PHYS_MAPPING_STYLE) or [None])[0],
+                    "from_columns": f.get(PHYS_FROM_COLUMNS, []),
+                    "to_columns": f.get(PHYS_TO_COLUMNS, []),
+                    "cardinality": (f.get(PHYS_OBSERVED_CARDINALITY) or [None])[0],
+                    "join_table": (f.get(PHYS_JOIN_TABLE) or [None])[0],
+                }
+            )
+    columns.sort(key=lambda c: (c["column"] or ""))
+    return {
+        "source": src.key,
+        "iri": key,
+        "name": local(key),
+        "label": (facts.get(RDFS_LABEL) or [None])[0],
+        "alt_label": (facts.get(SKOS_ALT_LABEL) or [None])[0],
+        "comment": (facts.get(RDFS_COMMENT) or [None])[0],
+        "table": (facts.get(PHYS_TABLE_NAME) or [None])[0],
+        "db_schema": (facts.get(PHYS_SCHEMA_NAME) or [None])[0],
+        "primary_key": _json_list((facts.get(PHYS_PRIMARY_KEY) or [None])[0]),
+        "column_count": len(columns),
+        "columns": columns[:SCHEMA_COLUMN_CAP],
+        "columns_truncated": len(columns) > SCHEMA_COLUMN_CAP,
+        "relation_count": len(relations),
+        "relations": relations,
+        "truncated": truncated,
+    }
+
+
+# --- 4. schema_property_detail：一个属性（字段 / 外键）的详情 ---
+def schema_property_detail(iri: str, source: str = "bat2024") -> dict:
+    """一个属性的详情：字段 → 所属表 / 外键 → 目标表。"""
+    src, err = _schema_source(source)
+    if err:
+        return err
+    key = (iri or "").strip()
+    if not key:
+        return {"error": "empty_iri", "message": "iri 不能为空"}
+    facts = _subject_facts(key, src.key)
+    if not facts:
+        return {"error": "not_found", "message": f"未找到 IRI：{key}"}
+    types = facts.get(RDF_TYPE, [])
+    kind_key = next((k for k, v in SCHEMA_KIND_TYPES.items() if v in types), "unknown")
+    domain = (facts.get(RDFS_DOMAIN) or [None])[0]
+    rng = (facts.get(RDFS_RANGE) or [None])[0]
+
+    def label_of(target: str | None) -> str | None:
+        if not target:
+            return None
+        rows = run_query(
+            "SELECT o FROM triples WHERE s = %s AND p = %s LIMIT 1",
+            (target, RDFS_LABEL),
+            source=src.key,
+        ).rows
+        return rows[0][0] if rows else None
+
+    def table_of(target: str | None) -> str | None:
+        if not target:
+            return None
+        rows = run_query(
+            "SELECT o FROM triples WHERE s = %s AND p = %s LIMIT 1",
+            (target, PHYS_TABLE_NAME),
+            source=src.key,
+        ).rows
+        return rows[0][0] if rows else None
+
+    return {
+        "source": src.key,
+        "iri": key,
+        "name": local(key),
+        "kind": kind_key,
+        "kind_label": SCHEMA_KIND_LABELS.get(kind_key, kind_key),
+        "label": (facts.get(RDFS_LABEL) or [None])[0],
+        "comment": (facts.get(RDFS_COMMENT) or [None])[0],
+        "domain": domain,
+        "domain_label": label_of(domain),
+        "domain_table": table_of(domain),
+        "range": rng,
+        "range_label": label_of(rng),
+        "column": (facts.get(PHYS_COLUMN_NAME) or [None])[0],
+        "table": (facts.get(PHYS_TABLE_NAME) or [None])[0],
+        "db_schema": (facts.get(PHYS_SCHEMA_NAME) or [None])[0],
+        "mapping_style": (facts.get(PHYS_MAPPING_STYLE) or [None])[0],
+        "from_columns": facts.get(PHYS_FROM_COLUMNS, []),
+        "to_columns": facts.get(PHYS_TO_COLUMNS, []),
+        "from_column_order": _json_list((facts.get(PHYS_FROM_COLUMN_ORDER) or [None])[0]),
+        "to_column_order": _json_list((facts.get(PHYS_TO_COLUMN_ORDER) or [None])[0]),
+        "target_table": (facts.get(PHYS_TO_TABLE_NAME) or [None])[0],
+        "cardinality": (facts.get(PHYS_OBSERVED_CARDINALITY) or [None])[0],
+        "join_table": (facts.get(PHYS_JOIN_TABLE) or [None])[0],
+        "join_from_columns": facts.get(PHYS_JOIN_FROM_COLUMNS, []),
+        "join_to_columns": facts.get(PHYS_JOIN_TO_COLUMNS, []),
+    }
+
+
+# --- 5. schema_table_map：关系库视角（表 ↔ 类 ↔ 外键）---
+SQL_SCHEMA_TABLE_CLASS = """
+    SELECT ty.s, l.o
+    FROM triples tbl
+    JOIN triples ty ON ty.s = tbl.s AND ty.p = %s AND ty.o = %s
+    LEFT JOIN triples l ON l.s = ty.s AND l.p = %s
+    WHERE tbl.p = %s AND tbl.o ILIKE %s
+    ORDER BY tbl.o
+    LIMIT %s
+"""
+
+SQL_SCHEMA_TABLE_PROPS = """
+    SELECT s, p, o FROM triples
+    WHERE p = ANY(%s) AND o = %s
+    ORDER BY s
+"""
+
+SQL_SCHEMA_TABLE_PROP_FIELDS = """
+    SELECT s, p, o FROM triples
+    WHERE s = ANY(%s) AND p = ANY(%s)
+    ORDER BY s, p
+"""
+
+
+def schema_table_map(keyword: str, limit: int = 10, source: str = "bat2024") -> dict:
+    """按物理表名反查类与外键关系：这张表是谁？它连着谁？谁连着它？
+
+    这是面向「关系库 → 本体」落库分析的入口：给一个表名，
+    拿到它在本体里的类、中文名、主键、字段数、出向与入向外键。
+    """
+    src, err = _schema_source(source)
+    if err:
+        return err
+    kw = (keyword or "").strip()
+    if not kw:
+        return {"error": "empty_keyword", "message": "keyword 不能为空"}
+    limit = max(1, min(int(limit), 50))
+    rows = run_query(
+        SQL_SCHEMA_TABLE_CLASS,
+        (RDF_TYPE, OWL + "Class", RDFS_LABEL, PHYS_TABLE_NAME, f"%{kw}%", limit),
+        source=src.key,
+    ).rows
+    tables = []
+    for class_iri, class_label in rows:
+        table_rows = run_query(
+            "SELECT o FROM triples WHERE s = %s AND p = %s LIMIT 1",
+            (class_iri, PHYS_TABLE_NAME),
+            source=src.key,
+        ).rows
+        table = table_rows[0][0] if table_rows else None
+        pk_rows = run_query(
+            "SELECT o FROM triples WHERE s = %s AND p = %s LIMIT 1",
+            (class_iri, PHYS_PRIMARY_KEY),
+            source=src.key,
+        ).rows
+        pk = _json_list(pk_rows[0][0]) if pk_rows else []
+
+        # 只看**对象属性**（外键 / join 表）；数据属性是字段，不是关系。
+        prop_iris = [
+            r[0]
+            for r in run_query(
+                SQL_SCHEMA_TABLE_PROPS,
+                ([PHYS_TABLE_NAME, PHYS_JOIN_TABLE, PHYS_TO_TABLE_NAME], table or ""),
+                source=src.key,
+            ).rows
+        ]
+        out_rels, in_rels, join_rels = [], [], []
+        if prop_iris:
+            wanted = [
+                RDF_TYPE,
+                RDFS_LABEL,
+                PHYS_TO_TABLE_NAME,
+                PHYS_FROM_COLUMNS,
+                PHYS_TO_COLUMNS,
+                PHYS_OBSERVED_CARDINALITY,
+                PHYS_MAPPING_STYLE,
+                PHYS_JOIN_TABLE,
+                PHYS_TABLE_NAME,
+            ]
+            facts: dict[str, dict[str, list[str]]] = {}
+            for s, p, o in run_query(
+                SQL_SCHEMA_TABLE_PROP_FIELDS, (prop_iris, wanted), source=src.key
+            ).rows:
+                facts.setdefault(s, {}).setdefault(p, []).append(o)
+            for s, f in facts.items():
+                if _prop_kind(f.get(RDF_TYPE, [])) != "relation":
+                    continue  # 字段（数据属性）不是关系，跳过
+                item = {
+                    "property": s,
+                    "name": local(s),
+                    "target_table": (f.get(PHYS_TO_TABLE_NAME) or [None])[0],
+                    "from_columns": f.get(PHYS_FROM_COLUMNS, []),
+                    "to_columns": f.get(PHYS_TO_COLUMNS, []),
+                    "cardinality": (f.get(PHYS_OBSERVED_CARDINALITY) or [None])[0],
+                    "mapping_style": (f.get(PHYS_MAPPING_STYLE) or [None])[0],
+                }
+                if item["target_table"] == table:
+                    in_rels.append(item)
+                elif table in f.get(PHYS_JOIN_TABLE, []):
+                    item["join_table"] = table
+                    join_rels.append(item)
+                else:
+                    out_rels.append(item)
+        tables.append(
+            {
+                "table": table,
+                "class_iri": class_iri,
+                "class_label": class_label,
+                "primary_key": pk,
+                "out_relation_count": len(out_rels),
+                "in_relation_count": len(in_rels),
+                "join_relation_count": len(join_rels),
+                "out_relations": out_rels[:SCHEMA_RELATION_CAP],
+                "in_relations": in_rels[:SCHEMA_RELATION_CAP],
+                "join_relations": join_rels[:SCHEMA_RELATION_CAP],
+            }
+        )
+    return {
+        "source": src.key,
+        "keyword": kw,
+        "table_count": len(tables),
+        "tables": tables,
     }
