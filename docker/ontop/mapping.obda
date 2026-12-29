@@ -77,36 +77,36 @@ target		<{s}> <http://example.org/mes-battery#hasInspection> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasInspection' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
 mappingId	p018
+target		<{s}> <http://example.org/mes-battery#hasItem> <{o}> .
+source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasItem' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
+
+mappingId	p019
 target		<{s}> <http://example.org/mes-battery#hasLine> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasLine' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p019
+mappingId	p020
 target		<{s}> <http://example.org/mes-battery#hasOperation> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasOperation' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p020
+mappingId	p021
 target		<{s}> <http://example.org/mes-battery#hasParameter> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasParameter' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p021
+mappingId	p022
 target		<{s}> <http://example.org/mes-battery#hasRoute> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasRoute' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p022
+mappingId	p023
 target		<{s}> <http://example.org/mes-battery#hasStation> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasStation' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p023
+mappingId	p024
 target		<{s}> <http://example.org/mes-battery#hasWorkshop> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#hasWorkshop' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p024
+mappingId	p025
 target		<{s}> <http://example.org/mes-battery#inWorkOrder> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#inWorkOrder' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
-
-mappingId	p025
-target		<{s}> <http://example.org/mes-battery#inspectedAgainst> <{o}> .
-source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#inspectedAgainst' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
 mappingId	p026
 target		<{s}> <http://example.org/mes-battery#inspectedBy> <{o}> .
@@ -121,94 +121,106 @@ target		<{s}> <http://example.org/mes-battery#inspectionTime> {o}^^xsd:dateTime 
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#inspectionTime' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#dateTime' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
 mappingId	p029
+target		<{s}> <http://example.org/mes-battery#itemResult> {o}^^xsd:string .
+source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#itemResult' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
+
+mappingId	p030
+target		<{s}> <http://example.org/mes-battery#judgedAgainst> <{o}> .
+source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#judgedAgainst' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
+
+mappingId	p031
 target		<{s}> <http://example.org/mes-battery#judgementMethod> {o}@zh .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#judgementMethod' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = 'zh' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p030
+mappingId	p032
 target		<{s}> <http://example.org/mes-battery#lotNo> {o}^^xsd:string .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#lotNo' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p031
+mappingId	p033
 target		<{s}> <http://example.org/mes-battery#lotOfMaterial> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#lotOfMaterial' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p032
+mappingId	p034
 target		<{s}> <http://example.org/mes-battery#lowerLimit> {o}^^xsd:decimal .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#lowerLimit' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#decimal' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p033
+mappingId	p035
+target		<{s}> <http://example.org/mes-battery#measuredParameter> <{o}> .
+source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#measuredParameter' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
+
+mappingId	p036
 target		<{s}> <http://example.org/mes-battery#message> {o}@zh .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#message' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = 'zh' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p034
+mappingId	p037
 target		<{s}> <http://example.org/mes-battery#name> {o}@zh .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#name' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = 'zh' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p035
+mappingId	p038
 target		<{s}> <http://example.org/mes-battery#nextOperation> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#nextOperation' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p036
+mappingId	p039
 target		<{s}> <http://example.org/mes-battery#nominalCapacityAh> {o}^^xsd:decimal .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#nominalCapacityAh' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#decimal' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p037
+mappingId	p040
 target		<{s}> <http://example.org/mes-battery#nominalVoltageV> {o}^^xsd:decimal .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#nominalVoltageV' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#decimal' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p038
+mappingId	p041
 target		<{s}> <http://example.org/mes-battery#ofOperation> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#ofOperation' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p039
+mappingId	p042
 target		<{s}> <http://example.org/mes-battery#onEquipment> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#onEquipment' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p040
+mappingId	p043
 target		<{s}> <http://example.org/mes-battery#operatedBy> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#operatedBy' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p041
+mappingId	p044
 target		<{s}> <http://example.org/mes-battery#plannedQty> {o}^^xsd:integer .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#plannedQty' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#integer' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p042
+mappingId	p045
 target		<{s}> <http://example.org/mes-battery#producedOnLine> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#producedOnLine' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p043
+mappingId	p046
 target		<{s}> <http://example.org/mes-battery#producesLot> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#producesLot' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p044
+mappingId	p047
 target		<{s}> <http://example.org/mes-battery#result> {o}^^xsd:string .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#result' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p045
+mappingId	p048
 target		<{s}> <http://example.org/mes-battery#severity> {o}^^xsd:string .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#severity' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p046
+mappingId	p049
 target		<{s}> <http://example.org/mes-battery#startTime> {o}^^xsd:dateTime .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#startTime' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#dateTime' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p047
+mappingId	p050
 target		<{s}> <http://example.org/mes-battery#status> {o}^^xsd:string .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#status' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p048
+mappingId	p051
 target		<{s}> <http://example.org/mes-battery#unit> {o}^^xsd:string .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#unit' and "o_kind" = 'literal' and "o_datatype" = '' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p049
+mappingId	p052
 target		<{s}> <http://example.org/mes-battery#upperLimit> {o}^^xsd:decimal .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#upperLimit' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#decimal' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p050
+mappingId	p053
 target		<{s}> <http://example.org/mes-battery#value> {o}^^xsd:decimal .
 source		select "s", "o" from "triples" where "p" = 'http://example.org/mes-battery#value' and "o_kind" = 'literal' and "o_datatype" = 'http://www.w3.org/2001/XMLSchema#decimal' and "o_lang" = '' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 
-mappingId	p051
+mappingId	p054
 target		<{s}> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <{o}> .
 source		select "s", "o" from "triples" where "p" = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' and "o_kind" = 'uri' and "s" not like 'http://example.org/mes-battery#%' and "s" <> 'http://example.org/mes-battery' and "s" <> 'http://purl.org/dc/terms/title'
 

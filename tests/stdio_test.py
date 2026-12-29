@@ -54,7 +54,7 @@ async def main() -> None:
 
         r = await client.call_tool("readonly_sql", {"sql": "SELECT count(*) FROM triples"})
         sc = getattr(r, "structured_content", None) or json.loads(r.content[0].text)
-        check("stdio 调用 readonly_sql 读到 963 行", sc.get("rows") == [[963]], str(sc.get("rows")))
+        check("stdio 调用 readonly_sql 读到 1073 行", sc.get("rows") == [[1073]], str(sc.get("rows")))
 
     if FAILURES:
         raise SystemExit(1)

@@ -98,8 +98,8 @@ mes:QualityInspectionShape a sh:NodeShape ;
         sh:message "检验单必须有检验数量"@zh
     ] ;
     sh:property [
-        sh:path mes:inspectedAgainst ; sh:minCount 1 ; sh:class mes:InspectionStandard ;
-        sh:message "检验单必须引用检验标准（没有判定依据的 PASS/FAIL 不允许入库）"@zh
+        sh:path mes:hasItem ; sh:minCount 1 ; sh:class mes:InspectionItem ;
+        sh:message "检验单必须包含检验项（没有单件级判定依据的 PASS/FAIL 不允许入库）"@zh
     ] .
 
 # 检验标准：判定依据本身也要被约束，否则「标准」会退化成空壳
@@ -135,6 +135,31 @@ mes:InspectionStandardShape a sh:NodeShape ;
     sh:property [
         sh:path mes:appliesToProduct ; sh:minCount 1 ; sh:class mes:Product ;
         sh:message "检验标准必须指定适用产品"@zh
+    ] .
+
+# 检验项：单件级判定。三件事缺一不可：
+#   判定依据（标准）—— 没有依据就没有结论；
+#   实测来源（采集记录）—— 数值不复制存放，由采集记录提供，可继续追到工序/设备/工单；
+#   单项结论 —— 只能是 PASS / FAIL。
+mes:InspectionItemShape a sh:NodeShape ;
+    sh:targetClass mes:InspectionItem ;
+    rdfs:label "检验项形状"@zh ;
+    sh:property [
+        sh:path mes:name ; sh:minCount 1 ;
+        sh:or ( [ sh:datatype xsd:string ] [ sh:datatype rdf:langString ] ) ;
+        sh:message "检验项必须有名称"@zh
+    ] ;
+    sh:property [
+        sh:path mes:judgedAgainst ; sh:minCount 1 ; sh:class mes:InspectionStandard ;
+        sh:message "检验项必须写明判定依据（标准）"@zh
+    ] ;
+    sh:property [
+        sh:path mes:measuredParameter ; sh:minCount 1 ; sh:class mes:ProcessParameter ;
+        sh:message "检验项必须指向对应的工艺参数采集记录（实测值不在检验项里重复存放）"@zh
+    ] ;
+    sh:property [
+        sh:path mes:itemResult ; sh:minCount 1 ; sh:in ( "PASS" "FAIL" ) ;
+        sh:message "检验项结论只能是 PASS 或 FAIL"@zh
     ] .
 
 mes:DefectShape a sh:NodeShape ;

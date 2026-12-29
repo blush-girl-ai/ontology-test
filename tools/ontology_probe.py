@@ -60,6 +60,19 @@ WHERE {
 ORDER BY ?std
 """
 
+Q_INSPECTION_ITEMS = """
+PREFIX mes: <http://example.org/mes-battery#>
+SELECT ?item ?name ?result ?std ?param
+WHERE {
+  ?item a mes:InspectionItem ;
+        mes:name ?name ;
+        mes:itemResult ?result ;
+        mes:judgedAgainst ?std ;
+        mes:measuredParameter ?param .
+}
+ORDER BY ?item
+"""
+
 
 def main() -> int:
     ttl = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_TTL
@@ -87,6 +100,13 @@ def main() -> int:
         print(
             f"标准:{row.std},名称:{row.name},"
             f"下限:{row.lo},上限:{row.hi},单位:{row.unit}"
+        )
+
+    print("\n===== 检验项（单件级判定） =====")
+    for row in g.query(Q_INSPECTION_ITEMS):
+        print(
+            f"检验项:{row.item},名称:{row.name},结论:{row.result},"
+            f"依据:{row.std},实测来源:{row.param}"
         )
     return 0
 

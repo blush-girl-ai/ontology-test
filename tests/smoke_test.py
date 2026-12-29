@@ -77,7 +77,7 @@ async def main() -> None:
 
         # ---- T0 授权时序：compose 首启 + loader 之后，只读角色能读 ----
         r = await call(client, "readonly_sql", {"sql": "SELECT count(*) FROM triples"})
-        check("T0 只读角色可读 triples（963 行）", r.get("rows") == [[963]], str(r.get("rows")))
+        check("T0 只读角色可读 triples（1073 行）", r.get("rows") == [[1073]], str(r.get("rows")))
 
         # ---- T9 角色级默认值 ----
         r = await call(client, "readonly_sql", {"sql": "SHOW statement_timeout"})
@@ -86,8 +86,8 @@ async def main() -> None:
         # ---- T1 schema_overview ----
         r = await call(client, "schema_overview")
         check(
-            "T1 类 39 / 属性 50",
-            r.get("class_count") == 39 and r.get("property_count") == 50,
+            "T1 类 40 / 属性 53",
+            r.get("class_count") == 40 and r.get("property_count") == 53,
             f"{r.get('class_count')} / {r.get('property_count')}",
         )
         check(
@@ -196,9 +196,9 @@ async def main() -> None:
         )
         r2 = await call(client, "graph_view", {"identifier": "CELL-LOT-2612-A02", "depth": 2})
         check(
-            "T5 depth=2 = 40 节点 / 78 边且未截断（遍历口径与取边口径一致）",
-            r2.get("node_count") == 40
-            and r2.get("edge_count") == 78
+            "T5 depth=2 = 44 节点 / 74 边且未截断（遍历口径与取边口径一致）",
+            r2.get("node_count") == 44
+            and r2.get("edge_count") == 74
             and r2.get("truncated") is False,
             f"nodes={r2.get('node_count')} edges={r2.get('edge_count')} truncated={r2.get('truncated')}",
         )
@@ -367,7 +367,7 @@ async def main() -> None:
         r = await call(
             client, "readonly_sql", {"sql": "SELECT count(*) FROM triples WHERE o_lang = 'zh'"}
         )
-        check("T11 o_lang='zh' 194 行", r.get("rows") == [[194]], str(r.get("rows")))
+        check("T11 o_lang='zh' 215 行", r.get("rows") == [[215]], str(r.get("rows")))
         r = await call(
             client, "readonly_sql", {"sql": "SELECT count(*) FROM triples WHERE o_datatype <> ''"}
         )

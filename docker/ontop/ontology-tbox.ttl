@@ -168,6 +168,11 @@ mes:hasInspection a owl:ObjectProperty ;
     rdfs:domain mes:ProductLot ;
     rdfs:range mes:QualityInspection .
 
+mes:hasItem a owl:ObjectProperty ;
+    rdfs:label "检验项"@zh ;
+    rdfs:domain mes:QualityInspection ;
+    rdfs:range mes:InspectionItem .
+
 mes:hasLine a owl:ObjectProperty ;
     rdfs:label "下辖产线"@zh ;
     rdfs:domain mes:Workshop ;
@@ -203,11 +208,6 @@ mes:inWorkOrder a owl:ObjectProperty ;
     rdfs:domain mes:OperationRecord ;
     rdfs:range mes:WorkOrder .
 
-mes:inspectedAgainst a owl:ObjectProperty ;
-    rdfs:label "检验依据"@zh ;
-    rdfs:domain mes:QualityInspection ;
-    rdfs:range mes:InspectionStandard .
-
 mes:inspectedBy a owl:ObjectProperty ;
     rdfs:label "检验员"@zh ;
     rdfs:domain mes:QualityInspection ;
@@ -220,6 +220,15 @@ mes:inspectedQty a owl:DatatypeProperty ;
 mes:inspectionTime a owl:DatatypeProperty ;
     rdfs:label "检验时间"@zh ;
     rdfs:range xsd:dateTime .
+
+mes:itemResult a owl:DatatypeProperty ;
+    rdfs:label "单项结论"@zh ;
+    rdfs:range xsd:string .
+
+mes:judgedAgainst a owl:ObjectProperty ;
+    rdfs:label "判定依据"@zh ;
+    rdfs:domain mes:InspectionItem ;
+    rdfs:range mes:InspectionStandard .
 
 mes:judgementMethod a owl:DatatypeProperty ;
     rdfs:label "判定方式"@zh ;
@@ -237,6 +246,11 @@ mes:lotOfMaterial a owl:ObjectProperty ;
 mes:lowerLimit a owl:DatatypeProperty ;
     rdfs:label "下限"@zh ;
     rdfs:range xsd:decimal .
+
+mes:measuredParameter a owl:ObjectProperty ;
+    rdfs:label "实测参数"@zh ;
+    rdfs:domain mes:InspectionItem ;
+    rdfs:range mes:ProcessParameter .
 
 mes:message a owl:DatatypeProperty ;
     rdfs:label "描述信息"@zh ;
@@ -326,10 +340,6 @@ mes:Factory a owl:Class ;
     rdfs:label "工厂"@zh ;
     rdfs:comment "生产基地。"@zh .
 
-mes:ProcessParameter a owl:Class ;
-    rdfs:label "工艺参数"@zh ;
-    rdfs:comment "工序执行时采集的工艺参数，含上下限。"@zh .
-
 mes:InspectionStandard a owl:Class ;
     rdfs:label "检验标准"@zh ;
     rdfs:comment "检验的判定依据：检验项、标准上下限与单位、适用产品、判定方式。"@zh .
@@ -337,6 +347,10 @@ mes:InspectionStandard a owl:Class ;
 mes:Operator a owl:Class ;
     rdfs:label "人员"@zh ;
     rdfs:comment "操作工或检验员。"@zh .
+
+mes:ProcessParameter a owl:Class ;
+    rdfs:label "工艺参数"@zh ;
+    rdfs:comment "工序执行时采集的工艺参数，含上下限。"@zh .
 
 mes:ProcessRoute a owl:Class ;
     rdfs:label "工艺路线"@zh ;
@@ -349,6 +363,10 @@ mes:WorkStation a owl:Class ;
 mes:Workshop a owl:Class ;
     rdfs:label "车间"@zh ;
     rdfs:comment "工厂下的生产车间。"@zh .
+
+mes:InspectionItem a owl:Class ;
+    rdfs:label "检验项"@zh ;
+    rdfs:comment "检验单下的单个检验项：判定依据、实测值来源与单项结论。"@zh .
 
 mes:MaterialLot a owl:Class ;
     rdfs:label "物料批次"@zh ;

@@ -10,10 +10,10 @@
 在**既有本体层**之上加的一个问答 Agent：
 
 ```
-ontology/mes-battery.ttl          ← 本体模型（39 类 / 50 属性 / 90 实例）
+ontology/mes-battery.ttl          ← 本体模型（40 类 / 53 属性 / 106 实例）
         │  mes_ontology/loader.py（SHACL 校验 → 建表 → 授权 → 幂等写入）
         ▼
-PostgreSQL 16  (triples 表)        ← 物化视图，963 行
+PostgreSQL 16  (triples 表)        ← 物化视图，1073 行
         ▲
         │  mes_ontology/store.py（SQL 通路 + Ontop SPARQL 通路，同一份数据不复制）
 mes_ontology/server.py             ← MCP 收口 Server：9 个只读工具
@@ -189,7 +189,7 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 
 > ⚠️ **跑 `pytest tests/` 前注意基线**：`tests/loader_test.py` 用的是**工作树里的**
 > `ontology/mes-battery.ttl`，且灌库是「只增不删」。如果工作树的 TTL 与库内基线
-> （963 行）不一致，这条测试会把库漂到 TTL 的行数并因 963 断言失败而退出。
+> （1073 行）不一致，这条测试会把库漂到 TTL 的行数并因 1073 断言失败而退出。
 > 验证基线请用**干净 worktree**（TTL 与库内一致），或先
 > `python -m mes_ontology.loader --ttl <基线TTL> --reset` 恢复。
 >

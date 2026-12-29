@@ -2,7 +2,7 @@
 
 把本体数据（TTL）灌进 PostgreSQL，用一个 **MCP Server（stdio，9 个只读工具）** 作为 Agent 访问本体的**收口接口**，配一份测试本体和一张轻量关系图。你在 VSCode / PyCharm 里直接测。
 
-- 测试数据：MES 新能源电池测试本体（`ontology/mes-battery.ttl`，39 类 / 50 属性 / 90 实例 / 963 三元组，SHACL 合规）
+- 测试数据：MES 新能源电池测试本体（`ontology/mes-battery.ttl`，40 类 / 53 属性 / 106 实例 / 1073 三元组，SHACL 合规）
 - 后续换成公司本体知识库：换 TTL 重灌即可，接口不变（见 §9）
 
 > 设计依据与取舍见 `docs/03-方案-PG收口版.md`；可行性与商用结论见 `docs/02-架构评审-可行性与商用.md`；
@@ -39,7 +39,7 @@
                            │ SQL 通路                │ SPARQL 通路
                            ▼                        ▼
                    PostgreSQL 16            Ontop 5.5.0 (OBDA)
-                   triples 表 963 行        /sparql 端点
+                   triples 表 1073 行       /sparql 端点
                            ▲                        │
                            └──── 只读执行 ──────────┘
                             数据不复制、不落 RDF 副本
@@ -352,8 +352,8 @@ git checkout feature/ontop-hardening
 
 | 用例 | 内容 | 落在哪 |
 | --- | --- | --- |
-| T0 | 授权时序：只读角色可读（963 行）；**9 个工具**全部注册且带 `output_schema` | `smoke_test.py` |
-| T1 | `schema_overview` 39 类 / 50 属性，含中文标签、父子关系、定义域/值域 | `smoke_test.py` |
+| T0 | 授权时序：只读角色可读（1073 行）；**9 个工具**全部注册且带 `output_schema` | `smoke_test.py` |
+| T1 | `schema_overview` 40 类 / 53 属性，含中文标签、父子关系、定义域/值域 | `smoke_test.py` |
 | T2 | A02 forward `distinct_lots=6`，每行带 `paths`，不漏 `LOT-CUS-2612-01` | `smoke_test.py` |
 | T3 | `LOT-CUS-2612-01` backward 走 `consumesLot` 返回 A01/A02；两路皆空时 `note` 明说 | `smoke_test.py` |
 | T4 | 超差 2 项无重复 | `smoke_test.py` |
@@ -363,7 +363,7 @@ git checkout feature/ontop-hardening
 | T8 | `pg_sleep(5)` 与 `SET statement_timeout='0'; SELECT pg_sleep(5)` 都在 3s 被取消 | `smoke_test.py` |
 | T9 | 角色级 `statement_timeout = 3s` | `smoke_test.py` |
 | T10 | 新 DDL 上重复灌库行数不增；`--reset` 后行数一致 | `loader_test.py` |
-| T11 | DB 侧 `o_lang='zh'` 194 行、`o_datatype<>''` 101 行，分布精确为 dateTime 38 / decimal 46 / integer 17 | `smoke_test.py` |
+| T11 | DB 侧 `o_lang='zh'` 215 行、`o_datatype<>''` 101 行，分布精确为 dateTime 38 / decimal 46 / integer 17 | `smoke_test.py` |
 | T12 | TTL 侧与 DB 侧的语言标签 / 数据类型出现次数逐一相等 | `loader_test.py` |
 | T13 | 工单分支：按编码 / 按 IRI 均命中 2 项；良品工单 0 项；**不存在的工单返回 `not_found`** | `smoke_test.py` |
 | T14 | `find_entities` 截断标记 | `smoke_test.py` |
@@ -373,7 +373,7 @@ git checkout feature/ontop-hardening
 | — | vis-network SRI 实算匹配；`web/graph.json` 与 `graph_view` 产出一致 | 手工核验 |
 
 > **为什么 T11/T12 必须单独存在**：行数不变**不能**证明 lang/datatype 没被丢成 `''`——
-> 若 loader 一律写 `''`，963 行数不变，T1/T4/T10 **全部仍然通过**，缺陷会静默穿过整套验收。
+> 若 loader 一律写 `''`，1073 行数不变，T1/T4/T10 **全部仍然通过**，缺陷会静默穿过整套验收。
 
 > **为什么 T5 要断言「d3 严格多于 d2」且「d3 ⊇ d2」**：曾经边 `LIMIT` 作用在过滤前的原始边上，
 > 导致 d2 与 d3 输出**完全相同**——depth 参数在 2 以上等于失效，而 `truncated=true` 照样返回。
