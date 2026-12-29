@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "mes-ontology": {
+      "type": "stdio",
+      "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "mes_ontology.server"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "MES_DSN": "host=127.0.0.1 port=5434 dbname=ontology user=ontology_ro password=ro-demo"
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+name: mes-ontology
+
+services:
+  pg:
+    image: postgres@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    container_name: mes-ontology-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: mes-demo
+      POSTGRES_DB: ontology
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - mes-ontology-pgdata:/var/lib/postgresql/data
+      # init 脚本仅在「空卷首次初始化」时执行；改角色配置需重建卷（见 README）
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ontology"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 浏览器里直接查三元组表 / 核对权限；不影响 MCP 接口
+  pgadmin:
+    image: dpage/pgadmin4@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+    container_name: mes-ontology-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin-demo
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - mes-ontology-pgadmin:/var/lib/pgadmin
+      # 预注册连接：host=pg（compose 网络内），库 ontology，用户 postgres
+      # 首次连接时密码手动填 mes-demo（pgAdmin 不存明文密码）
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  # Ontop：虚拟知识图谱（OBDA）引擎，提供 SPARQL 1.1 查询端点。
+  # SPARQL 由「TBox 本体 + 映射规则」翻译成 SQL 下推到 pg 执行，
+  # triples 表不复制成 RDF 副本 —— 这就是 docs/02 里推荐的生产化路径。
+  # 映射与 TBox 由 docker/ontop/generate_mapping.py 从本体 TTL 生成（详见 docker/ontop/README.md）。
+  ontop:
+    container_name: mes-ontology-ontop
+    image: ontop/ontop@sha256:d19a2055b02812c8ecc0a00cca1733c1669c4143dfeb728acbfdff92b45e94d7  # 5.5.0
+    restart: unless-stopped
+    depends_on:
+      pg:
+        condition: service_healthy
+    environment:
+      # 本体只含 TBox（类/属性/子类/domain/range），实例事实全部来自 pg 的 triples 表
+      ONTOP_ONTOLOGY_FILE: /opt/ontop/data/ontology-tbox.ttl
+      ONTOP_MAPPING_FILE: /opt/ontop/data/mapping.obda
+      ONTOP_DB_URL: jdbc:postgresql://pg:5432/ontology
+      ONTOP_DB_USER: ontology_ro
+      ONTOP_DB_PASSWORD: ro-demo
+      # 打开注解属性（rdfs:label / rdfs:comment 等），否则查名字拿不到值
+      ONTOP_ENABLE_ANNOTATIONS: "true"
+      ONTOP_ENABLE_DOWNLOAD_ONTOLOGY: "true"
+      ONTOP_WAIT_FOR: pg:5432
+      ONTOP_WAIT_TIMEOUT: "60"
+      ONTOP_HEALTHCHECK: query
+      ONTOP_LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # 生成的本体与映射（只读；改本体后重跑生成脚本再重建容器）
+      - ./docker/ontop:/opt/ontop/data:ro
+      # PostgreSQL JDBC 驱动：官方镜像不含驱动，启动脚本扫描 /opt/ontop/jdbc/*
+      - ./docker/ontop/jdbc:/opt/ontop/jdbc:ro
+
+volumes:
+  mes-ontology-pgdata:
+  mes-ontology-pgadmin:

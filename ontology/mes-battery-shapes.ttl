@@ -1,0 +1,118 @@
+@prefix mes:  <http://example.org/mes-battery#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# =====================================================================
+# MES 新能源电池测试本体 — SHACL 形状
+# 用途：验证"写入本体库"这一步的数据质量，替代手写校验规则。
+# 校验命令见 README（pyshacl）。
+# =====================================================================
+
+mes:ProductLotShape a sh:NodeShape ;
+    sh:targetClass mes:ProductLot ;
+    rdfs:label "产品批次形状"@zh ;
+    sh:property [
+        sh:path mes:lotNo ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "产品批次必须有序号 lotNo"@zh
+    ] ;
+    sh:property [
+        sh:path mes:producedOnLine ; sh:minCount 1 ; sh:class mes:ProductionLine ;
+        sh:message "产品批次必须关联生产产线"@zh
+    ] ;
+    sh:property [
+        sh:path mes:derivedFromLot ; sh:minCount 1 ; sh:class mes:MaterialLot ;
+        sh:message "产品批次必须至少关联一个上游物料批次（可追溯）"@zh
+    ] .
+
+mes:MaterialLotShape a sh:NodeShape ;
+    sh:targetClass mes:MaterialLot ;
+    rdfs:label "物料批次形状"@zh ;
+    sh:property [
+        sh:path mes:lotNo ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "物料批次必须有批次号 lotNo"@zh
+    ] ;
+    sh:property [
+        sh:path mes:lotOfMaterial ; sh:minCount 1 ; sh:class mes:Material ;
+        sh:message "物料批次必须关联物料定义"@zh
+    ] .
+
+mes:WorkOrderShape a sh:NodeShape ;
+    sh:targetClass mes:WorkOrder ;
+    rdfs:label "工单形状"@zh ;
+    sh:property [
+        sh:path mes:code ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "工单必须有编码"@zh
+    ] ;
+    sh:property [
+        sh:path mes:forProduct ; sh:minCount 1 ; sh:class mes:Product ;
+        sh:message "工单必须指定生产产品"@zh
+    ] ;
+    sh:property [
+        sh:path mes:plannedQty ; sh:minCount 1 ; sh:datatype xsd:integer ;
+        sh:message "工单必须有计划数量"@zh
+    ] .
+
+mes:OperationRecordShape a sh:NodeShape ;
+    sh:targetClass mes:OperationRecord ;
+    rdfs:label "工序执行记录形状"@zh ;
+    sh:property [
+        sh:path mes:inWorkOrder ; sh:minCount 1 ; sh:class mes:WorkOrder ;
+        sh:message "工序记录必须归属工单"@zh
+    ] ;
+    sh:property [
+        sh:path mes:ofOperation ; sh:minCount 1 ; sh:class mes:Operation ;
+        sh:message "工序记录必须对应工序"@zh
+    ] ;
+    sh:property [
+        sh:path mes:onEquipment ; sh:minCount 1 ; sh:class mes:Equipment ;
+        sh:message "工序记录必须对应设备"@zh
+    ] ;
+    sh:property [
+        sh:path mes:startTime ; sh:minCount 1 ; sh:datatype xsd:dateTime ;
+        sh:message "工序记录必须有开始时间"@zh
+    ] .
+
+mes:ProcessParameterShape a sh:NodeShape ;
+    sh:targetClass mes:ProcessParameter ;
+    rdfs:label "工艺参数形状"@zh ;
+    sh:property [
+        sh:path mes:value ; sh:minCount 1 ; sh:datatype xsd:decimal ;
+        sh:message "工艺参数必须有数值"@zh
+    ] ;
+    sh:property [
+        sh:path mes:unit ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "工艺参数必须有单位"@zh
+    ] .
+
+mes:QualityInspectionShape a sh:NodeShape ;
+    sh:targetClass mes:QualityInspection ;
+    rdfs:label "质量检验形状"@zh ;
+    sh:property [
+        sh:path mes:result ; sh:minCount 1 ; sh:in ( "PASS" "FAIL" ) ;
+        sh:message "检验结论只能是 PASS 或 FAIL"@zh
+    ] ;
+    sh:property [
+        sh:path mes:inspectedQty ; sh:minCount 1 ; sh:datatype xsd:integer ;
+        sh:message "检验单必须有检验数量"@zh
+    ] .
+
+mes:DefectShape a sh:NodeShape ;
+    sh:targetClass mes:Defect ;
+    rdfs:label "缺陷形状"@zh ;
+    sh:property [
+        sh:path mes:severity ; sh:minCount 1 ; sh:in ( "MINOR" "MAJOR" "CRITICAL" ) ;
+        sh:message "缺陷严重度只能是 MINOR / MAJOR / CRITICAL"@zh
+    ] ;
+    sh:property [
+        sh:path mes:causedByEquipment ; sh:minCount 1 ; sh:class mes:Equipment ;
+        sh:message "缺陷必须归因到设备"@zh
+    ] .
+
+mes:EquipmentShape a sh:NodeShape ;
+    sh:targetClass mes:Equipment ;
+    rdfs:label "设备形状"@zh ;
+    sh:property [
+        sh:path mes:code ; sh:minCount 1 ; sh:datatype xsd:string ;
+        sh:message "设备必须有编码"@zh
+    ] .

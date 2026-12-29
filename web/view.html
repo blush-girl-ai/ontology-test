@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MES 电池本体 · 关系图</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0f1216; color: #d7dee7;
+               font: 14px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { padding: 10px 16px; border-bottom: 1px solid #232a33; background: #141920; }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  header p { margin: 2px 0 0; font-size: 12px; color: #8a96a6; }
+  #meta { color: #7fd1a8; }
+  #net { width: 100%; height: calc(100% - 58px); }
+  #err { display: none; padding: 16px; color: #ff8f8f; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MES 新能源电池测试本体 · 关系图</h1>
+  <p>数据来自 <code>web/graph.js</code>（由 <code>python -m mes_ontology.export_graph</code> 导出）· <span id="meta">加载中…</span></p>
+</header>
+<div id="err"></div>
+<div id="net"></div>
+
+<!-- vis-network 10.3.18：URL 与 SRI 必须成对，改路径会导致 SRI 不匹配且页面空白 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/10.3.18/standalone/umd/vis-network.min.js"
+        integrity="sha512-Wf8Bf07cK/iS+xY/It8BbVQ3zclQ5nWc638A/95GGOwf+muwGRHEhr7NqEKeGR7EvkkX6tzca2cIZ9HW6NkPbg=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="graph.js"></script>
+<script>
+(function () {
+  var errBox = document.getElementById('err');
+  function fail(msg) { errBox.style.display = 'block'; errBox.textContent = msg; }
+
+  var g = window.__MES_GRAPH__;
+  if (!g) { fail('未找到 window.__MES_GRAPH__，请先运行：python -m mes_ontology.export_graph'); return; }
+  if (typeof vis === 'undefined') {
+    fail('vis-network 未加载（CDN 不可达或 SRI 不匹配）。\n图数据仍可在 VSCode 中打开 web/graph.json 查看。');
+    return;
+  }
+
+  document.getElementById('meta').textContent =
+    g.node_count + ' 节点 / ' + g.edge_count + ' 边 · depth=' + g.depth +
+    (g.truncated ? ' · 已截断' : '');
+
+  var nodes = new vis.DataSet(g.nodes.map(function (n) {
+    return { id: n.id, label: n.label, shape: n.is_root ? 'box' : 'dot',
+             color: n.is_root ? { background: '#2f6f52', border: '#7fd1a8' }
+                              : { background: '#263140', border: '#4b5b70' },
+             font: { color: '#d7dee7', size: 13 } };
+  }));
+  var edges = new vis.DataSet(g.edges.map(function (e) {
+    return { from: e.from, to: e.to, label: e.label, arrows: 'to',
+             color: { color: '#4b5b70' }, font: { color: '#8a96a6', size: 11, strokeWidth: 0 },
+             smooth: { type: 'dynamic' } };
+  }));
+
+  new vis.Network(document.getElementById('net'), { nodes: nodes, edges: edges }, {
+    physics: { stabilization: { iterations: 200 }, barnesHut: { gravitationalConstant: -12000 } },
+    interaction: { hover: true, tooltipDelay: 120 },
+    nodes: { borderWidth: 1 },
+    edges: { width: 1 }
+  });
+})();
+</script>
+</body>
+</html>

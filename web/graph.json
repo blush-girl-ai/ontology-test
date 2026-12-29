@@ -1,0 +1,521 @@
+{
+  "root": "http://example.org/mes-battery/data/CELL-LOT-A02",
+  "depth": 2,
+  "node_count": 36,
+  "edge_count": 66,
+  "truncated": false,
+  "nodes": [
+    {
+      "id": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "label": "电芯批次 A02",
+      "is_root": true
+    },
+    {
+      "id": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "负极浆料批次 2611-02",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "正极浆料批次 2611-01",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "电解液批次 2611-04",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "隔膜批次 2611-03",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "方壳电芯产线",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/QI-A02-01",
+      "label": "A02 批次首检",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/QI-A02-02",
+      "label": "A02 批次复检",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/WO-2612-002",
+      "label": "12月1日方壳电芯工单002",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "label": "电芯批次 A01",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "label": "电芯批次 A03",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/Cell-LFP280",
+      "label": "280Ah 方形磷酸铁锂电芯",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/DEF-A02-01",
+      "label": "涂布划痕",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/DEF-A02-02",
+      "label": "极片厚度超差",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/DEF-A02-03",
+      "label": "容量偏低",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/LOT-CUS-2612-01",
+      "label": "正极片批次 2612-01",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/LOT-JR-2612-02",
+      "label": "卷芯批次 2612-02",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/MAT-AN-SLURRY",
+      "label": "负极浆料",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/MAT-CU-SLURRY",
+      "label": "正极浆料",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/MAT-EL",
+      "label": "电解液",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/MAT-SEP",
+      "label": "隔膜",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/OP-Li",
+      "label": "李工",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/OR-A02-OP20",
+      "label": "OR-A02-OP20",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/OR-A02-OP30",
+      "label": "OR-A02-OP30",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/OR-A02-OP70",
+      "label": "OR-A02-OP70",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/OR-A02-OP80",
+      "label": "OR-A02-OP80",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-COAT",
+      "label": "涂布工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-FILL",
+      "label": "注液工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-FORM",
+      "label": "化成分容工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-ROLL",
+      "label": "辊压工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-SLIT",
+      "label": "分切工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-TEST",
+      "label": "电芯测试工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/ST-WIND",
+      "label": "卷绕工位",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/WO-2612-001",
+      "label": "12月1日方壳电芯工单001",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/WO-2612-003",
+      "label": "12月2日方壳电芯工单003",
+      "is_root": false
+    },
+    {
+      "id": "http://example.org/mes-battery/data/Workshop-CELL01",
+      "label": "电芯一车间",
+      "is_root": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/QI-A02-01",
+      "label": "hasInspection"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/QI-A02-02",
+      "label": "hasInspection"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "producedOnLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/CELL-LOT-A02",
+      "label": "producesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "executedOnLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "to": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "to": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "to": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "to": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "producedOnLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "to": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "to": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "to": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "to": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "derivedFromLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "producedOnLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "to": "http://example.org/mes-battery/data/MAT-AN-SLURRY",
+      "label": "lotOfMaterial"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "to": "http://example.org/mes-battery/data/MAT-CU-SLURRY",
+      "label": "lotOfMaterial"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "to": "http://example.org/mes-battery/data/MAT-EL",
+      "label": "lotOfMaterial"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "to": "http://example.org/mes-battery/data/MAT-SEP",
+      "label": "lotOfMaterial"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-COAT",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-FILL",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-FORM",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-ROLL",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-SLIT",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-TEST",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Line-LFP01",
+      "to": "http://example.org/mes-battery/data/ST-WIND",
+      "label": "hasStation"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/OR-A02-OP20",
+      "to": "http://example.org/mes-battery/data/WO-2612-002",
+      "label": "inWorkOrder"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/OR-A02-OP30",
+      "to": "http://example.org/mes-battery/data/WO-2612-002",
+      "label": "inWorkOrder"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/OR-A02-OP70",
+      "to": "http://example.org/mes-battery/data/WO-2612-002",
+      "label": "inWorkOrder"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/OR-A02-OP80",
+      "to": "http://example.org/mes-battery/data/WO-2612-002",
+      "label": "inWorkOrder"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-01",
+      "to": "http://example.org/mes-battery/data/DEF-A02-01",
+      "label": "hasDefect"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-01",
+      "to": "http://example.org/mes-battery/data/DEF-A02-02",
+      "label": "hasDefect"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-01",
+      "to": "http://example.org/mes-battery/data/DEF-A02-03",
+      "label": "hasDefect"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-01",
+      "to": "http://example.org/mes-battery/data/OP-Li",
+      "label": "inspectedBy"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-02",
+      "to": "http://example.org/mes-battery/data/DEF-A02-01",
+      "label": "hasDefect"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-02",
+      "to": "http://example.org/mes-battery/data/DEF-A02-02",
+      "label": "hasDefect"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-02",
+      "to": "http://example.org/mes-battery/data/DEF-A02-03",
+      "label": "hasDefect"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/QI-A02-02",
+      "to": "http://example.org/mes-battery/data/OP-Li",
+      "label": "inspectedBy"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "executedOnLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/LOT-CUS-2612-01",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/LOT-JR-2612-02",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-002",
+      "to": "http://example.org/mes-battery/data/Cell-LFP280",
+      "label": "forProduct"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/LOT-AN-2611-02",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/LOT-CU-2611-01",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/LOT-EL-2611-04",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/LOT-SEP-2611-03",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "executedOnLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/Workshop-CELL01",
+      "to": "http://example.org/mes-battery/data/Line-LFP01",
+      "label": "hasLine"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/LOT-CUS-2612-01",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/LOT-JR-2612-02",
+      "label": "consumesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/Cell-LFP280",
+      "label": "forProduct"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-001",
+      "to": "http://example.org/mes-battery/data/CELL-LOT-A01",
+      "label": "producesLot"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/Cell-LFP280",
+      "label": "forProduct"
+    },
+    {
+      "from": "http://example.org/mes-battery/data/WO-2612-003",
+      "to": "http://example.org/mes-battery/data/CELL-LOT-A03",
+      "label": "producesLot"
+    }
+  ]
+}

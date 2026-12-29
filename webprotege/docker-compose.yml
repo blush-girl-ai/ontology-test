@@ -1,0 +1,30 @@
+services:
+
+  wpmongo:
+    container_name: webprotege-mongodb
+    image: mongo:4.1-bionic
+    restart: unless-stopped
+    volumes:
+      - ./.protegedata/mongodb:/data/db
+    # WebProtégé 在 Servlet 初始化阶段就要连 Mongo，连不上会永久初始化失败，
+    # 因此必须等 Mongo 真正接受连接后再启动应用
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  webprotege:
+    container_name: webprotege
+    image: protegeproject/webprotege:latest
+    depends_on:
+      wpmongo:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      - webprotege.mongodb.host=wpmongo
+    volumes:
+      - ./.protegedata/protege:/srv/webprotege
+    ports:
+      - 5000:8080

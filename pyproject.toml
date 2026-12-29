@@ -1,0 +1,22 @@
+[project]
+name = "mes-ontology"
+version = "0.1.0"
+description = "本体数据接入 Agent 的收口接口（MCP Server / stdio）"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.4.1",
+    "psycopg[binary]>=3.3",
+]
+
+[project.optional-dependencies]
+loader = [
+    "rdflib>=7.6.0",
+    "pyshacl>=0.40.2",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mes_ontology"]
