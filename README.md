@@ -265,6 +265,8 @@ docker compose down -v     # 停并删卷（会丢数据，需重新灌库）
    `ORDER BY least(ns.d, no.d), greatest(ns.d, no.d), e.s, e.p, e.o`，`greatest` 保证**深图 ⊇ 浅图**。
 6. **init 脚本只在空卷首次初始化时执行**：改 `docker/init/01-roles.sql` 后需 `docker compose down -v`。
 7. **可视化依赖 cdnjs**：CDN 不可达或 SRI 不匹配时页面空白；图数据仍在 `web/graph.json`。
+   布局用 vis-network 原生 `layout.hierarchical`（本数据是有向关系图，存在多父节点），
+   取景用原生 `fit({minZoomLevel})`：宽视口整图可见，窄视口保底缩放 0.7 保证标签可读（可拖动或按「适应窗口」看全图）。
 8. **Ontop 映射是原生 `.obda`**，字面量直接拼进 Turtle 模板——值里含 `"` `\` 换行 制表会破坏语法，
    生成器有守卫检查（当前 382 条字面量均干净）。换本体前先跑一次生成器。
 9. **DSN 默认值里带口令**（`ro-demo` / `mes-demo`）：可用 `MES_DSN` / `MES_ADMIN_DSN` / `MES_SPARQL_ENDPOINT` 覆盖，

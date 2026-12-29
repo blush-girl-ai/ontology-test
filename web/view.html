@@ -7,12 +7,39 @@
 <!-- 主题变量（配色 + 基础排版）来自共用文件，避免与 agent.html 各写一份调色板 -->
 <link rel="stylesheet" href="theme.css">
 <style>
-  header { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  /* 布局用 flex 而非写死像素高度：header 高度会随标题换行变化，
+     用 flex 才能让 #net 永远拿到「确定高度」，vis-network 才能正确建画布。 */
+  body { display: flex; flex-direction: column; }
+  header { flex: 0 0 auto; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
   header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
   header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
   #meta { color: var(--accent); }
-  #net { width: 100%; height: calc(100% - 58px); }
-  #err { display: none; padding: 16px; color: var(--danger); white-space: pre-wrap; }
+  #err { flex: 0 0 auto; display: none; padding: 16px; color: var(--danger); white-space: pre-wrap; }
+  /* #stage 只做定位基准：工具条必须放在 #net **外面** ——
+     vis-network 初始化时会递归清空容器子节点（bundle 里的 Jl()），
+     放在 #net 里会被直接删掉。 */
+  #stage { flex: 1 1 auto; min-height: 0; position: relative; }
+  #net { width: 100%; height: 100%; }
+  /* 工具条：全部调用 vis-network 自带的 zoom/fit API，不自己实现缩放逻辑 */
+  #tools {
+    position: absolute; top: 10px; right: 10px; z-index: 10;
+    display: flex; gap: 6px; align-items: center;
+    padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px;
+    background: rgba(20, 25, 32, .92); font-size: 12px; color: var(--muted);
+  }
+  #tools button {
+    min-width: 26px; height: 24px; padding: 0 6px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 5px;
+    background: var(--node); color: var(--text); font-size: 13px; line-height: 1;
+  }
+  #tools button:hover { border-color: var(--node-border); background: #2b3746; }
+  #tools label { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+  @media (max-width: 720px) {
+    #tools { top: 8px; right: 8px; }
+    header { padding: 8px 12px; }
+    header h1 { font-size: 13px; }
+    header p { font-size: 11px; overflow-wrap: anywhere; }
+  }
 </style>
 </head>
 <body>
@@ -21,7 +48,15 @@
   <p>数据来自 <code>web/graph.js</code>（由 <code>python -m mes_ontology.export_graph</code> 导出）· <span id="meta">加载中…</span></p>
 </header>
 <div id="err"></div>
-<div id="net"></div>
+<div id="stage">
+  <div id="net"></div>
+  <div id="tools">
+    <button id="zoom-in" title="放大">＋</button>
+    <button id="zoom-out" title="缩小">－</button>
+    <button id="fit" title="适应窗口">⤢</button>
+    <label><input type="checkbox" id="toggle-labels" checked> 关系名</label>
+  </div>
+</div>
 
 <!-- vis-network 10.3.18：URL 与 SRI 必须成对，改路径会导致 SRI 不匹配且页面空白 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/10.3.18/standalone/umd/vis-network.min.js"
@@ -44,23 +79,115 @@
     g.node_count + ' 节点 / ' + g.edge_count + ' 边 · depth=' + g.depth +
     (g.truncated ? ' · 已截断' : '');
 
+  // vis-network 是 canvas 绘制，**不解析 CSS 变量**（fillStyle 不认 var(--x)）。
+  // 所以运行时把 theme.css 里的变量读出来喂给 canvas ——
+  // 调色板仍然只有 theme.css 一份，这里不做第二份硬编码。
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  var C = {
+    bg: cssVar('--bg'),
+    text: cssVar('--text'),
+    muted: cssVar('--muted'),
+    accent: cssVar('--accent'),
+    accentDim: cssVar('--accent-dim'),
+    node: cssVar('--node'),
+    nodeBorder: cssVar('--node-border')
+  };
+
   var nodes = new vis.DataSet(g.nodes.map(function (n) {
     return { id: n.id, label: n.label, shape: n.is_root ? 'box' : 'dot',
-             color: n.is_root ? { background: '#2f6f52', border: '#7fd1a8' }
-                              : { background: '#263140', border: '#4b5b70' },
-             font: { color: '#d7dee7', size: 13 } };
+             size: n.is_root ? 14 : 11,
+             color: n.is_root ? { background: C.accentDim, border: C.accent }
+                              : { background: C.node, border: C.nodeBorder },
+             font: { color: C.text, size: 12, strokeWidth: 4, strokeColor: C.bg } };
   }));
-  var edges = new vis.DataSet(g.edges.map(function (e) {
-    return { from: e.from, to: e.to, label: e.label, arrows: 'to',
-             color: { color: '#4b5b70' }, font: { color: '#8a96a6', size: 11, strokeWidth: 0 },
+  var edges = new vis.DataSet(g.edges.map(function (e, i) {
+    return { id: i, from: e.from, to: e.to, label: e.label, arrows: 'to',
+             color: { color: C.nodeBorder },
+             // 描边做底色晕圈：关系名重叠时仍可辨认
+             font: { color: C.muted, size: 11, strokeWidth: 4, strokeColor: C.bg },
              smooth: { type: 'dynamic' } };
   }));
 
-  new vis.Network(document.getElementById('net'), { nodes: nodes, edges: edges }, {
-    physics: { stabilization: { iterations: 200 }, barnesHut: { gravitationalConstant: -12000 } },
-    interaction: { hover: true, tooltipDelay: 120 },
+  // 本体数据是「批次 → 物料/工单 → 产线/设备」的有向关系图（存在多父节点），
+  // 用 vis-network 原生的 hierarchical 分层布局，比物理力导向可读得多。
+  var network = new vis.Network(document.getElementById('net'), { nodes: nodes, edges: edges }, {
+    layout: {
+      hierarchical: {
+        enabled: true,
+        direction: 'UD',
+        sortMethod: 'directed',
+        shakeTowards: 'roots',
+        levelSeparation: 170,
+        nodeSpacing: 130
+      }
+    },
+    physics: false,
+    interaction: { hover: true, tooltipDelay: 120, keyboard: { enabled: true } },
     nodes: { borderWidth: 1 },
     edges: { width: 1 }
+  });
+
+  // 取景。全部走 vis-network 官方 API，不自己算缩放倍率、也不手写居中逻辑。
+  //
+  // MIN_SCALE = 0.7 是「还能读」的缩放比下限（12px 标签 ≈ 8.4px）。
+  // 本图自然适配缩放比：宽视口 ≈0.71（整图正好放下），窄视口 ≈0.25（字全糊）。
+  // 所以下限只对窄视口生效，宽视口仍然是整图可见。
+  var MIN_SCALE = 0.7;
+
+  function fitView(showAll) {
+    if (showAll) {
+      // 允许缩到全图可见（字会变小，属于用户主动选择）。
+      // fit 连做两次：vis-network 的 moveTo 在「缩放值变化」时 position→translation
+      // 存在耦合项，会把中心带偏；第二次调用时源缩放已等于目标缩放，居中即精确。
+      network.fit({ animation: false });
+      network.fit({ animation: false });
+      return;
+    }
+    // 第一步：缩放不足时先抬到下限（moveTo 不给 position 时沿用当前视图中心，位移为 0）。
+    // 第二步：fit 的 minZoomLevel 保证不会缩到不可读；
+    //         此时 fit 的目标缩放 == 当前缩放 → fit 内部的 findCenter 居中精确生效。
+    if (network.getScale() < MIN_SCALE) {
+      network.moveTo({ scale: MIN_SCALE, animation: false });
+    }
+    network.fit({ minZoomLevel: MIN_SCALE, animation: false });
+  }
+
+  // 三个时机都取景：首次绘制 / 页面 load / 窗口尺寸变化。
+  // 布局就绪与画布尺寸就绪不在同一时刻，任一时刻单独用都可能拿到半成品，
+  // 后一次会覆盖前一次，最终落在正确结果上。
+  network.once('afterDrawing', function () { fitView(); });
+  window.addEventListener('load', function () { fitView(); });
+  window.addEventListener('resize', function () { fitView(); });
+
+  // 缩放用 vis-network 自带的 zoomIn/zoomOut（围绕视图中心，不会跑偏）
+  document.getElementById('zoom-in').addEventListener('click', function () {
+    network.zoomIn();
+  });
+  document.getElementById('zoom-out').addEventListener('click', function () {
+    network.zoomOut();
+  });
+  // 「适应窗口」= 允许缩到全图可见（不设下限），此时字会变小，属于用户主动选择
+  document.getElementById('fit').addEventListener('click', function () {
+    fitView(true);
+  });
+
+  // 窄屏默认关掉关系名：关系名是次要信息，节点名才是主线；
+  // 需要时用工具条上的复选框随时打开。
+  var narrow = window.matchMedia('(max-width: 720px)').matches;
+  var showLabels = !narrow;
+  var labelToggle = document.getElementById('toggle-labels');
+  labelToggle.checked = showLabels;
+  if (!showLabels) {
+    edges.update(g.edges.map(function (edge, i) { return { id: i, label: '' }; }));
+  }
+  labelToggle.addEventListener('change', function (e) {
+    showLabels = e.target.checked;
+    var patch = g.edges.map(function (edge, i) {
+      return { id: i, label: showLabels ? edge.label : '' };
+    });
+    edges.update(patch);
   });
 })();
 </script>

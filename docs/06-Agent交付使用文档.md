@@ -107,7 +107,9 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 - `CELL-LOT-2612-A02 的工艺参数有哪些超差？` → 会串起 `schema_overview` → `find_entities` → `describe_entity` → `out_of_spec_params`
 - `这个批次的上游物料批次有哪些？` → `trace_lot`（两路并集，6 个）
 
-右上角「关系图 →」可跳到既有的 `web/view.html`（本体关系图）。
+右上角「关系图 →」跳到本体关系图（`/static/view.html`，也可直接打开 `web/view.html`）。
+关系图用 vis-network 原生 `layout.hierarchical` 分层布局（工单/批次 → 物料 → 产线/工位/缺陷），
+右上角有 ＋ － ⤢（放大/缩小/适应窗口）与「关系名」开关。
 
 ---
 
@@ -242,8 +244,10 @@ docs/
 5. **vendor 库随仓库分发**：`web/vendor/` 下三个库是上游原版（MIT / MPL-2.0 OR Apache-2.0），
    `fetch-event-source.js` 仅改 1 行 ESM import 说明符（浏览器原生 ESM 必须带扩展名）—— 重新 vendor 时务必保留。
 6. **本地单用户**：MCP 连接在整个进程内复用，span 收集用"取用前清空"避免跨轮混入 —— 并发多用户场景需另行设计。
-7. **`web/view.html` 仍依赖 cdnjs 的 vis-network**（README §8 限制 #7，既有问题，本次未动）；
+7. **`web/view.html` 仍依赖 cdnjs 的 vis-network**（README §8 限制 #7，既有问题，本次未动 CDN 依赖）；
    Agent 页面的三个前端库已本地化，不继承该风险。
+   关系图的**布局与取景**本次已修好（原生 hierarchical 分层布局 + `fit({minZoomLevel})` 保底缩放），
+   但 vis-network 本体仍需从 CDN 加载。
 
 ---
 
