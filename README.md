@@ -299,7 +299,7 @@ git checkout feature/ontop-hardening
 | `lint` | `docker compose config -q` 校验编排文件 | 编排写错时**在 CI 就炸**，而不是等本地 `up -d` |
 | | 重新跑 `generate_mapping.py` 并 `git diff --exit-code` | 本体 TTL 改了但映射没重新生成，是一个**静默**的坑：端点继续按旧映射返回结果，本地看不出来 |
 | | `compileall` 字节码编译检查 | 语法错误不进主干 |
-| `test` | compose 起 PG + Ontop（Ontop 走构建），灌库后 `pytest tests/ -v` | 端到端验证：真实 PG、真实 Ontop 端点、真实 stdio 握手 |
+| `test` | compose 起 PG → **灌库** → 起 Ontop（走构建）→ `pytest tests/ -v` | 端到端验证：真实 PG、真实 Ontop 端点、真实 stdio 握手 |
 
 本地复现：
 
@@ -315,6 +315,11 @@ git checkout feature/ontop-hardening
 
 > **注意**：`tests/loader_test.py` 会 TRUNCATE 后重灌数据，所以顺序是
 > `smoke_test` → `stdio_test` → `loader_test`，不能调换。
+
+> **注意**：**必须先灌库再起 Ontop**。Ontop 启动时会校验映射能否落到真实表上，
+> 而 `triples` 表是 loader 建的；空库时先起 Ontop 会直接崩
+> （`Cannot find relation "public"."triples"`），且不会自愈。
+> 这个坑在本地看不到——本地表早就建好了，只有空库的 CI 才会暴露。
 
 ---
 
