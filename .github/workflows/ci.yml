@@ -41,7 +41,7 @@ jobs:
           git diff --exit-code -- docker/ontop/mapping.obda docker/ontop/ontology-tbox.ttl
 
       - name: 字节码编译检查
-        run: python -m compileall -q mes_ontology tests
+        run: python -m compileall -q mes_ontology mes_agent tests
 
   test:
     name: 集成测试（PG + Ontop）
@@ -58,6 +58,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "mcp>=2.4.1" "psycopg[binary]>=3.3" rdflib pyshacl pytest
           python -m pip install -e . --no-deps
+          # Agent 端到端测试需要 openai-agents；没有密钥时该脚本会自行 SKIP 并以 0 退出。
+          python -m pip install "openai>=3.76.1" "openai-agents>=0.30.0"
 
       # pg 与 ontop 都用 compose 拉起，与本地环境同一套编排；
       # ontop 的驱动在构建期从 Maven Central 下载并校验 sha256。

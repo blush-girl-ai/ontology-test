@@ -1,0 +1,31 @@
+/* MES 本体可视化共用主题。
+ *
+ * 抽出来的原因：`view.html`（关系图）与 `agent.html`（Agent 控制台）需要同一套深色配色，
+ * 与仓库「SQL 只有一份，不会漂移」的 ethos 保持一致 —— 同一套调色板也只有一份。
+ * 原 `view.html` 内联的深色变量已全部搬到这里。
+ */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0f1216;
+  --panel: #141920;
+  --border: #232a33;
+  --text: #d7dee7;
+  --muted: #8a96a6;
+  --accent: #7fd1a8;
+  --accent-dim: #2f6f52;
+  --node: #263140;
+  --node-border: #4b5b70;
+  --danger: #ff8f8f;
+  --warn: #e3c26b;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}

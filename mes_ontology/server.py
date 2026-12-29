@@ -1,4 +1,4 @@
-"""MCP 收口 Server（stdio）：7 个只读工具。
+"""MCP 收口 Server（stdio）：9 个只读工具。
 
 全部工具用 `@server.tool(structured_output=True)` + 返回注解 `-> dict`
 （实测：裸 dict 默认无结构化输出；无返回注解 + True 会在注册期抛 InvalidSignature）。

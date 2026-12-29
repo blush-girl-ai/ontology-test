@@ -1,0 +1,6 @@
+{
+  "name": "@coderminer/fetch-event-source",
+  "version": "3.1.0",
+  "license": "MIT",
+  "repository": "github:coderminer/fetch-event-source"
+}

@@ -1,4 +1,4 @@
-"""pytest 包装层：把三个独立测试脚本当作子进程执行。
+"""pytest 包装层：把独立测试脚本当作子进程执行。
 
 项目现有测试是**独立脚本**（各自 `anyio.run(main)` + 自带 check/汇总），
 不是 pytest 风格的 `test_` 函数 —— 这是有意的设计：脚本能脱离 pytest 直接跑，
@@ -11,6 +11,9 @@ CI 需要 pytest 的报告格式与失败定位，所以这里加一层**最薄�
 
 注意：三个脚本按顺序执行且顺序有意义 —— `loader_test.py` 会 TRUNCATE 后重灌数据，
 必须排在读数据的 `smoke_test.py` / `stdio_test.py` 之后。
+
+`agent_test.py` 需要 DeepSeek key，CI 没有密钥时会自行打印 SKIP 并以 0 退出，
+因此可以安全地纳入 CI（见该文件顶部的说明）。
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS_DIR = os.path.join(ROOT, "tests")
 
-SCRIPTS = ["smoke_test.py", "stdio_test.py", "loader_test.py"]
+SCRIPTS = ["smoke_test.py", "stdio_test.py", "loader_test.py", "agent_test.py"]
 
 
 @pytest.mark.parametrize("script", SCRIPTS)

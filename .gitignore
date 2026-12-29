@@ -14,3 +14,14 @@ webprotege/.protegedata/
 
 # JDBC 驱动：改为构建时从 Maven Central 下载（docker/ontop/Dockerfile），不入库
 docker/ontop/jdbc/
+
+# Agent 密钥：只从环境变量注入，仓库里绝不入库
+.env
+.env.*
+!.env.example
+
+# Agent 运行留痕：每次运行的 trace 是运行态产物，不入库
+traces/
+
+# 临时探针目录（依赖安装与实测脚本），不入库
+.probe/
