@@ -28,7 +28,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
-from .agent import MesAgent
+from .agent import MesAgent, SOURCE_TOOLS
 from .config import Config, ConfigError
 from .events import AgentEvent
 from .traces import TraceWriter
@@ -72,7 +72,10 @@ def create_app(config: Config) -> Starlette:
         )
 
     async def tools(_request: Request) -> JSONResponse:
-        return JSONResponse({"tools": await agent.list_tools()})
+        source = _request.query_params.get("source")
+        if source is not None and source not in SOURCE_TOOLS:
+            return JSONResponse({"error": "unknown_source"}, status_code=400)
+        return JSONResponse({"tools": await agent.list_tools(source)})
 
     async def chat(request: Request) -> EventSourceResponse:
         """提问并流式返回运行事件。
@@ -83,6 +86,13 @@ def create_app(config: Config) -> Starlette:
             payload = await request.json()
         except (json.JSONDecodeError, ValueError):
             payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        source = payload.get("source", "mes")
+        if source not in ("mes", "bat2024"):
+            return EventSourceResponse(
+                _error_stream("数据源只能为 mes 或 bat2024"), media_type="text/event-stream"
+            )
         question = str(payload.get("question") or "").strip()
         if not question:
             return EventSourceResponse(
@@ -115,7 +125,7 @@ def create_app(config: Config) -> Starlette:
             # 本地单用户工具：跑之前把上一轮残留的 span 清掉，避免跨轮混入。
             agent.span_processor.drain()
             try:
-                async for event in agent.run(question):
+                async for event in agent.run(question, source):
                     events.append(event)
                     if event.type == "run_start":
                         run_id = str(event.data.get("run_id", ""))

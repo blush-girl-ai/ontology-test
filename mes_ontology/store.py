@@ -1031,13 +1031,14 @@ SCHEMA_KIND_TYPES = {
     "datatype_property": OWL + "DatatypeProperty",
 }
 SCHEMA_KIND_LABELS = {
+    "individual": "命名个体",
     "class": "类（物理表）",
     "object_property": "对象属性（外键关系）",
     "datatype_property": "数据属性（字段）",
 }
 # 检索结果的类别优先级：类最上（回答「有哪些表」），字段最下（动辄上千条）。
-SCHEMA_KIND_ORDER = {"class": 0, "object_property": 1, "datatype_property": 2}
-SCHEMA_KINDS = ("class", "object_property", "datatype_property")
+SCHEMA_KIND_ORDER = {"individual": -1, "class": 0, "object_property": 1, "datatype_property": 2}
+SCHEMA_KINDS = ("individual", "class", "object_property", "datatype_property")
 SCHEMA_MAX_LIMIT = 200
 # 单页默认回多少个字段（LLM 上下文预算）。字段多的表用 offset 翻页取全部，
 # 所以「页大小」不再等于「这张表有多少字段」——早期版本把两者混为一谈，
@@ -1056,6 +1057,8 @@ def _kind_of_types(types: list[str]) -> str:
     按 rdf:type 直接归类会把主键当成「外键关系」，凭空多出 1,651 条没有目标表的关系。
     所以规则是：标了 DatatypeProperty 就是字段，否则才是关系。
     """
+    if OWL + "NamedIndividual" in types:
+        return "individual"
     if SCHEMA_KIND_TYPES["class"] in types:
         return "class"
     if SCHEMA_KIND_TYPES["datatype_property"] in types:
@@ -1182,7 +1185,7 @@ def schema_stats(source: str = "bat2024") -> dict:
         "classes_by_schema": by_schema,
         "note": (
             "类=物理表、对象属性=外键关系、数据属性=字段；"
-            "个体几乎为 0，这是 schema 本体，不含业务数据。"
+            "命名个体可用 individual 查询，当前 bat2024 无生产流水。"
             f"注意：{row[3] - relation_count} 个主键列被同时标成 ObjectProperty 与 "
             "DatatypeProperty（源本体如此），relation_count 才是真正的外键关系数。"
         ),
@@ -1223,16 +1226,16 @@ def schema_search(
 ) -> dict:
     """按关键词搜索类/属性。
 
-    kind ∈ class | object_property | datatype_property | all。
+    kind ∈ individual | class | object_property | datatype_property | all。
     关键词同时匹配：中文 label、英文 altLabel、物理表名、字段名、IRI 本地名、注释。
     """
     src, err = _schema_source(source)
     if err:
         return err
     kw = (keyword or "").strip()
-    if not kw:
-        return {"error": "empty_keyword", "message": "keyword 不能为空"}
     kind = (kind or "all").strip()
+    if not kw and kind != "individual":
+        return {"error": "empty_keyword", "message": "keyword 不能为空"}
     if kind not in ("all",) + SCHEMA_KINDS:
         return {
             "error": "bad_kind",
@@ -1240,23 +1243,35 @@ def schema_search(
         }
     limit = max(1, min(int(limit), SCHEMA_MAX_LIMIT))
     like = f"%{kw}%"
-    cands = run_query(
-        SQL_SCHEMA_CANDIDATES,
-        (
-            RDFS_LABEL,
-            like,
-            SKOS_ALT_LABEL,
-            like,
-            PHYS_TABLE_NAME,
-            like,
-            PHYS_COLUMN_NAME,
-            like,
-            src.namespace + "%",
-            like,
-            SCHEMA_CANDIDATE_CAP,
-        ),
-        source=src.key,
-    ).rows
+    if kind == "individual":
+        # 从命名个体出发，避免大量字段挤占候选集。
+        cands = run_query(
+            """SELECT DISTINCT i.s FROM triples i JOIN triples v ON v.s = i.s
+               WHERE i.p = %s AND i.o = %s
+                 AND (i.s ILIKE %s OR (v.p IN (%s, %s, %s) AND v.o ILIKE %s))
+               ORDER BY i.s LIMIT %s""",
+            (RDF_TYPE, OWL + "NamedIndividual", like, RDF_TYPE, RDFS_LABEL,
+             RDFS_COMMENT, like, SCHEMA_CANDIDATE_CAP),
+            source=src.key,
+        ).rows
+    else:
+        cands = run_query(
+            SQL_SCHEMA_CANDIDATES,
+            (
+                RDFS_LABEL,
+                like,
+                SKOS_ALT_LABEL,
+                like,
+                PHYS_TABLE_NAME,
+                like,
+                PHYS_COLUMN_NAME,
+                like,
+                src.namespace + "%",
+                like,
+                SCHEMA_CANDIDATE_CAP,
+            ),
+            source=src.key,
+        ).rows
     if not cands:
         return {
             "source": src.key,
@@ -1299,6 +1314,8 @@ def schema_search(
                 "iri": s,
                 "name": local(s),
                 "kind": kind_key,
+                **({"classes": sorted(t for t in e["types"] if t.startswith(src.namespace))}
+                   if kind_key == "individual" else {}),
                 "kind_label": SCHEMA_KIND_LABELS.get(kind_key, kind_key),
                 "label": e["label"],
                 "alt_label": e["alt_label"],

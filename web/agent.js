@@ -9,6 +9,7 @@ import { fetchEventSource } from "./vendor/fetch-event-source/fetch-event-source
 import { marked } from "./vendor/marked/marked.js";
 
 const chatEl = document.getElementById("chat");
+const sourceEl = document.getElementById("source");
 const formEl = document.getElementById("ask-form");
 const inputEl = document.getElementById("question");
 const sendEl = document.getElementById("send");
@@ -176,6 +177,9 @@ function handleEvent(evt) {
       tokensEl.textContent = "—";
       state.startedAt = performance.now();
       startElapsedTimer();
+      const badge = document.createElement("small");
+      badge.textContent = "本轮数据源 · " + (data.source === "bat2024" ? "bat2024" : "MES 演示");
+      timelineEl.appendChild(badge);
       setRunState("运行中", "running");
       break;
 
@@ -254,13 +258,14 @@ formEl.addEventListener("submit", async (ev) => {
   state.text = "";
 
   state.running = true;
+  sourceEl.disabled = true;
   sendEl.disabled = true;
 
   try {
     await fetchEventSource("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, source: sourceEl.value }),
       onmessage: (evt) => {
         if (evt.data) handleEvent(evt);
       },
@@ -275,6 +280,7 @@ formEl.addEventListener("submit", async (ev) => {
     errBody.textContent = "请求失败：" + (err && err.message ? err.message : String(err));
   } finally {
     state.running = false;
+    sourceEl.disabled = false;
     sendEl.disabled = false;
     inputEl.focus();
   }
@@ -288,11 +294,12 @@ inputEl.addEventListener("keydown", (ev) => {
 });
 
 /* 顶部展示当前模型与工具目录（工具名来自 MCP，不在前端硬编码）。 */
-async function loadMeta() {
+async function loadMeta(source) {
   try {
     const health = await (await fetch("/api/health")).json();
     modelLabelEl.textContent = health.model || "";
-    const tools = await (await fetch("/api/tools")).json();
+    const tools = await (await fetch("/api/tools?source=" + source)).json();
+    if (state.running || sourceEl.value !== source || timelineEl.childElementCount) return;
     const names = (tools.tools || []).map((t) => t.name);
     const list = document.createElement("ul");
     list.className = "tool-list";
@@ -311,5 +318,25 @@ async function loadMeta() {
   }
 }
 
-loadMeta();
+// 两套对话分别保留在当前页面，提交请求只发送本轮问题。
+const chats = new Map();
+let activeSource;
+function switchSource() {
+  const chat = document.getElementById("chat");
+  if (activeSource) chats.set(activeSource, [...chat.childNodes]);
+  activeSource = sourceEl.value;
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = activeSource === "bat2024"
+    ? "仅查询 bat2024 的结构与实例，未接入生产流水。试问「武汉1工厂有哪些车间？」"
+    : "仅查询 MES 演示数据。试问「厂里有哪些设备？」";
+  chat.replaceChildren(...(chats.get(activeSource) || [hint]));
+  timelineEl.replaceChildren();
+  toolCountEl.textContent = "0";
+  tokensEl.textContent = elapsedEl.textContent = "—";
+  setRunState("空闲");
+  loadMeta(activeSource);
+}
+sourceEl.addEventListener("change", switchSource);
+switchSource();
 inputEl.focus();

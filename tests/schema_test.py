@@ -210,6 +210,13 @@ def main() -> int:
             )
 
         print("\n== 5. schema 检索 ==")
+        individuals = store.schema_search("", kind="individual")
+        check("命名个体完整返回", individuals["match_count"] == 10)
+        shops = store.schema_search("武汉1工厂")
+        check("通用搜索包括车间实例", shops["match_count"] == 4)
+        line = store.schema_search("正极1号线", kind="individual")["matches"]
+        check("产线编码与类型", len(line) == 1 and line[0]["name"] == "WH-P1-E101"
+              and line[0]["classes"] == ["urn:bat2024:onto:WipLine"])
         hit = store.schema_search("检验", kind="class", limit=5)
         check(
             "S19 中文关键词能命中类",

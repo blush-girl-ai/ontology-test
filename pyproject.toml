@@ -41,5 +41,5 @@ packages = ["mes_ontology", "mes_agent"]
 #      loader_test 会 TRUNCATE 重灌（把库漂到工作树 TTL），基线不一致时直接 INTERNALERROR。
 #   3. pytest 9 改了默认值为只收 `test_*.py` —— 两版行为不一致，CI 行为不该随版本漂移。
 #   4. 同理，任何 `tests/test_*.py` 都不会被直接导入（例如带本机绝对路径的临时脚本）。
-python_files = ["test_suite.py"]
+python_files = ["test_suite.py", "test_source_scope.py"]
 testpaths = ["tests"]

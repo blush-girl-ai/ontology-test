@@ -20,7 +20,7 @@ from __future__ import annotations
 import functools
 import os
 import sys
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 # 兼容两种启动方式：`python -m mes_ontology.server` 与 PyCharm 里直接 Run 本文件
 if __package__ in (None, ""):
@@ -193,22 +193,22 @@ def entities_by_type(type_iri: str, limit: int = 50) -> dict:
     structured_output=True,
 )
 @_guard
-def schema_stats(source: str = "bat2024") -> dict:
+def schema_stats(source: Literal["bat2024"] = "bat2024") -> dict:
     return store.schema_stats(source)
 
 
 @server.tool(
     description=(
-        "在 bat2024 schema 本体里按关键词检索类（物理表）与属性（字段/外键）。"
-        "关键词同时匹配中文标签、英文名、物理表名、字段名与注释；"
-        "kind 可取 class / object_property / datatype_property / all。"
+        "在 bat2024 schema 本体里按关键词检索类、属性和命名个体。"
+        "关键词同时匹配中文标签、英文名、物理表名、字段名；"
+        "kind 可取 class / object_property / datatype_property / individual / all。查车间、产线、工单类型实例用 individual，keyword 为空列出实例。"
         "例：查工序相关的表用 keyword='工序'，查某字段用 keyword='WIPORDERNO'。"
     ),
     structured_output=True,
 )
 @_guard
 def schema_search(
-    keyword: str, kind: str = "all", limit: int = 30, source: str = "bat2024"
+    keyword: str, kind: str = "all", limit: int = 30, source: Literal["bat2024"] = "bat2024"
 ) -> dict:
     return store.schema_search(keyword, kind, limit, source)
 
@@ -228,7 +228,7 @@ def schema_search(
 )
 @_guard
 def schema_class_detail(
-    iri: str, source: str = "bat2024", offset: int = 0, limit: int = 40
+    iri: str, source: Literal["bat2024"] = "bat2024", offset: int = 0, limit: int = 40
 ) -> dict:
     return store.schema_class_detail(iri, source, offset, limit)
 
@@ -242,7 +242,7 @@ def schema_class_detail(
     structured_output=True,
 )
 @_guard
-def schema_property_detail(iri: str, source: str = "bat2024") -> dict:
+def schema_property_detail(iri: str, source: Literal["bat2024"] = "bat2024") -> dict:
     return store.schema_property_detail(iri, source)
 
 
@@ -255,7 +255,7 @@ def schema_property_detail(iri: str, source: str = "bat2024") -> dict:
     structured_output=True,
 )
 @_guard
-def schema_table_map(keyword: str, limit: int = 10, source: str = "bat2024") -> dict:
+def schema_table_map(keyword: str, limit: int = 10, source: Literal["bat2024"] = "bat2024") -> dict:
     return store.schema_table_map(keyword, limit, source)
 
 

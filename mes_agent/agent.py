@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator
@@ -45,13 +46,10 @@ AGENT_INSTRUCTIONS = (
     "本体数据由 mes_ontology MCP Server 提供，覆盖工厂-车间-产线-工位-设备、工单-工序-工艺参数、"
     "物料批次-产品批次-检验-缺陷-告警三条主线。\n"
     "回答用简洁的中文，关键结论直接给出数值与单位；数据缺失时明说查不到，不要推测。\n"
-    "注意：**存在两个物理隔离的数据源**，别混用：\n"
-    "  - MES 演示本体（schema_overview / find_entities / trace_lot 等 9 个工具）："
-    "业务语义，批次、工单、工艺参数、检验项的**具体数值**都从这里来。\n"
-    "  - bat2024 关系库 schema 本体（schema_stats / schema_search / schema_class_detail / "
-    "schema_property_detail / schema_table_map 5 个工具）：物理结构语义，"
-    "回答「有哪些表、哪些字段、表之间怎么连」时用它；它**没有业务数据**，"
-    "别拿它当事实来源报数值。\n"
+    "每轮只允许查询指定数据源。MES 为演示数据，不能当成实际生产数据。"
+    "bat2024 提供表结构和少量命名个体。查车间、产线和工单类型时先调用"
+    " schema_search(kind='individual', keyword='')，按标签或编码核对。"
+    "名称和编码不能证明上下级关系。没有接入生产流水，不能据此回答实际产量或推断为零。"
     "查 bat2024 表结构时：schema_class_detail 的 column_count 是**字段真实总数**，"
     "columns 是分页，返回里带 next_offset —— 还有字段就继续翻页，"
     "别看到一页就当成全部；字段详情用返回里的 iri 原样传给 schema_property_detail，"
@@ -117,22 +115,33 @@ def _extract_text(value: Any) -> str:
     return str(value)
 
 
-def _extract_reasoning(raw: Any) -> str:
-    """取出推理文本。
+BAT_TOOLS = frozenset({
+    "schema_stats", "schema_search", "schema_class_detail",
+    "schema_property_detail", "schema_table_map",
+})
+MES_TOOLS = frozenset({
+    "schema_overview", "find_entities", "describe_entity", "trace_lot",
+    "out_of_spec_params", "graph_view", "entities_by_type",
+})
 
-    `raw_item` 是 `ResponseReasoningItem`，其 `summary` / `content` 是**部件列表**
-    （每项自带 `.text`）。直接 `str(部件)` 会得到 Python repr
-    （实测形如 `Summary(text='...', type='summary_text')`），因此必须逐项取 `.text`。
-    """
-    parts: list[str] = []
-    for attr in ("summary", "content"):
-        for part in getattr(raw, attr, None) or []:
-            text = getattr(part, "text", None)
-            if text is None and isinstance(part, dict):
-                text = part.get("text")
-            if text:
-                parts.append(str(text))
-    return "\n".join(parts)
+
+SOURCE_TOOLS = {"bat2024": BAT_TOOLS, "mes": MES_TOOLS}
+
+
+def production_question(question: str) -> bool:
+    return bool(re.search(r"产量|生产了?多少|生产数量|产出多少|产了多少", question)
+                and not re.search(r"字段|表名|哪些表|表结构|SQL|怎么查|如何查", question, re.I))
+
+
+def production_answer(question: str, matches: list[dict]) -> str:
+    found = []
+    for item in matches:
+        label, code = item["label"] or "", item["name"]
+        if (label and label in question) or code.lower() in question.lower():
+            found.append(f"{label}（{code}）")
+    prefix = "bat2024 中找到" + "、".join(found) + "。" if found else ""
+    return (prefix + "当前 bat2024 本体未接入实际生产记录，无法统计所问时段的产量。"
+            "需接入含产线标识、生产时间和电芯数量的 MES 记录。")
 
 
 class MesAgent:
@@ -231,7 +240,7 @@ class MesAgent:
             "所有候选 API key 都无法通过认证：\n  " + "\n  ".join(failures)
         )
 
-    async def list_tools(self) -> list[dict[str, Any]]:
+    async def _function_tools(self) -> list[Any]:
         """列出 Agent 实际可见的工具（供前端展示工具目录）。
 
         工具名与描述的唯一来源是 MCP Server 的注册信息，不在前端硬编码。
@@ -242,21 +251,24 @@ class MesAgent:
         from agents.run_context import RunContextWrapper
 
         ctx = RunContextWrapper(context=None)
-        tools = await MCPUtil.get_function_tools(
+        return await MCPUtil.get_function_tools(
             server=self._mcp,
             convert_schemas_to_strict=False,
             run_context=ctx,
             agent=self._agent,
         )
+
+    async def list_tools(self, source: str | None = None) -> list[dict[str, Any]]:
+        tools = await self._function_tools()
         return [
             {
                 "name": tool.name,
                 "description": tool.description or "",
             }
-            for tool in tools
+            for tool in tools if source is None or tool.name in SOURCE_TOOLS[source]
         ]
 
-    async def run(self, question: str) -> AsyncIterator[AgentEvent]:
+    async def run(self, question: str, source: str = "mes") -> AsyncIterator[AgentEvent]:
         """跑一轮并逐条产出事件。
 
         事件同时被 SSE 与 trace 消费 —— 这里是「一个事实来源，两处投递」的关键点。
@@ -264,6 +276,8 @@ class MesAgent:
         if self._agent is None:
             raise RuntimeError("Agent 尚未启动，请先 await agent.start()")
 
+        if source not in ("mes", "bat2024"):
+            raise ValueError("未知数据源")
         buffer = EventBuffer()
         started = time.perf_counter()
         run_id = _new_run_id()
@@ -273,12 +287,39 @@ class MesAgent:
         yield self._emit(
             buffer,
             "run_start",
-            {"run_id": run_id, "model": self.config.model, "question": question},
+            {"run_id": run_id, "model": self.config.model, "question": question, "source": source},
             started=started,
         )
 
         try:
-            result = Runner.run_streamed(self._agent, question)
+            if source == "bat2024" and production_question(question):
+                # 当前快照只有实例标签，没有产量事实。直接核实实体，避免模型误报数值。
+                args = {"kind": "individual", "keyword": "", "source": source}
+                call = {"call_id": run_id, "tool": "schema_search"}
+                yield self._emit(buffer, "tool_call", {**call, "arguments": json.dumps(args)}, started=started)
+                result_data = await self._mcp.call_tool("schema_search", args)
+                data = result_data.structured_content
+                if result_data.is_error or not data or "matches" not in data:
+                    raise RuntimeError("bat2024 实例查询失败，请检查数据库与 MCP 服务")
+                elapsed = int((time.perf_counter() - started) * 1000)
+                yield self._emit(buffer, "tool_result", {
+                    **call, "output": _stringify(data), "duration_ms": elapsed,
+                }, started=started)
+                yield self._emit(buffer, "run_end", {
+                    "run_id": run_id, "status": "ok", "tool_calls": 1,
+                    "answer": production_answer(question, data["matches"]), "duration_ms": elapsed,
+                }, started=started)
+                return
+
+            allowed = SOURCE_TOOLS[source]
+            tools = [t for t in await self._function_tools() if t.name in allowed]
+            if not tools:
+                raise RuntimeError("所选数据源无可用工具")
+            scoped = self._agent.clone(
+                mcp_servers=[], tools=tools,
+                instructions=AGENT_INSTRUCTIONS + f"本轮指定数据源为 {source}。",
+            )
+            result = Runner.run_streamed(scoped, question)
             async for sdk_event in result.stream_events():
                 if sdk_event.type == "run_item_stream_event":
                     for translated in self._translate_item(
@@ -386,13 +427,6 @@ class MesAgent:
                     started=started,
                 )
             )
-
-        elif item.type == "reasoning_item":
-            text = _extract_reasoning(item.raw_item)
-            if text:
-                out.append(
-                    self._emit(buffer, "reasoning", {"text": text}, started=started)
-                )
 
         elif item.type == "message_output_item":
             raw = item.raw_item

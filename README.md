@@ -1,5 +1,19 @@
 # 本体数据接入 Agent 的收口接口（初版 demo）
 
+### 对话选库
+
+网页默认选择 **bat2024 本体**。在输入框左侧切换到 **MES 演示** 可查询演示批次。
+两边分别显示本页对话记录，每次请求只提交当前问题。服务端按库限制模型工具，查询失败不会跨库重试。
+此处隔离的是问答范围，两个库仍共用只读账号，不提供用户级授权。
+
+- 选择 bat2024 试问「武汉1工厂有哪些车间？」或「BAT_WIP_ORDER 有哪些字段？」。
+- 查询实例可调用 `schema_search(keyword="", kind="individual")`。当前快照含 10 个命名个体，无生产流水。
+- 选择 MES 演示试问「CELL-LOT-2612-A02 的上游批次有哪些？」。
+- `POST /api/chat` 示例为 `{"source":"bat2024","question":"正极1号线的编码是什么？"}`。
+  API 省略 source 时兼容旧客户端，固定使用 mes。仅接受 mes 和 bat2024。
+  `GET /api/tools?source=bat2024` 可查看本轮工具范围。
+
+
 把本体数据（TTL）灌进 PostgreSQL，用一个 **MCP Server（stdio，14 个只读工具）** 作为 Agent 访问本体的**收口接口**，配一份测试本体和一张轻量关系图。你在 VSCode / PyCharm 里直接测。
 
 - 测试数据：MES 新能源电池测试本体（`ontology/mes-battery.ttl`，40 类 / 53 属性 / 106 实例 / 1073 三元组，SHACL 合规）
@@ -52,11 +66,11 @@
 | 数据源 | 库 | 语义 | 工具 | 规模 |
 | --- | --- | --- | --- | --- |
 | `mes` | `ontology` | 业务语义（批次 / 工单 / 工艺参数 / 检验项） | `schema_overview` `find_entities` `describe_entity` `trace_lot` `out_of_spec_params` `graph_view` `readonly_sql` `sparql_query` `entities_by_type` | 1,073 三元组 / 40 类 |
-| `bat2024` | `ontology_bat2024` | 物理结构语义（表 / 列 / 外键） | `schema_stats` `schema_search` `schema_class_detail` `schema_property_detail` `schema_table_map` | 446,464 三元组 / 1,766 类 |
+| `bat2024` | `ontology_bat2024` | 表 / 列 / 外键与命名个体 | `schema_stats` `schema_search` `schema_class_detail` `schema_property_detail` `schema_table_map` | 446,464 三元组 / 1,766 类 |
 
 **隔离是物理的，不是约定**：两个 PostgreSQL 库、两套只读授权、两套 DSN 环境变量
 （`MES_DSN` / `BAT2024_DSN`）、两个命名空间（`http://example.org/mes-battery#` /
-`urn:bat2024:onto:`）。查询必须显式带 `source`，未注册的数据源直接报错，**不静默回落**。
+`urn:bat2024:onto:`）。网页每轮显式发送 `source`，未注册的数据源直接报错。
 
 为什么不合并到一张表：bat2024 有 1,766 类 / 52,487 数据属性，
 `schema_overview` 会变成 1,800+ 类，既撑爆 LLM 上下文，也会让既有断言与 CI 全崩。

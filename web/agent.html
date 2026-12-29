@@ -78,7 +78,9 @@
 
   .ask { flex: 0 0 auto; display: flex; gap: 8px; padding: 10px 14px;
          border-top: 1px solid var(--border); background: var(--panel); }
-  .ask textarea { flex: 1 1 auto; resize: none; height: 58px; padding: 8px 10px;
+  .ask select { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+                border-radius: 6px; padding: 0 6px; }
+  .ask textarea { min-width: 0; flex: 1 1 auto; resize: none; height: 58px; padding: 8px 10px;
                   background: #10151b; color: var(--text); border: 1px solid var(--border);
                   border-radius: 6px; font: 13px/1.5 inherit; }
   .ask textarea:focus { outline: none; border-color: var(--accent-dim); }
@@ -98,20 +100,20 @@
   <span class="sub">运行控制台 · 可观测</span>
   <span class="spacer"></span>
   <span class="sub" id="model-label"></span>
-  <a href="/static/view.html">关系图 →</a>
+  <a href="/static/view.html">MES 演示关系图 →</a>
 </header>
 
 <main>
   <section class="col">
     <div class="col-head">对话</div>
     <div class="col-body" id="chat">
-      <p class="hint">
-        问点什么，Agent 会先用本体工具查数据再回答。例如：
-        <code>厂里有哪些设备？</code> · <code>CELL-LOT-2612-A02 的工艺参数有哪些超差？</code>
-        · <code>这个批次的上游物料批次有哪些？</code>
-      </p>
+      <p class="hint" id="source-hint"></p>
     </div>
     <form class="ask" id="ask-form">
+      <select id="source" aria-label="本体数据源">
+        <option value="bat2024">bat2024 本体</option>
+        <option value="mes">MES 演示</option>
+      </select>
       <textarea id="question" placeholder="输入问题…（Enter 发送，Shift+Enter 换行）"></textarea>
       <button id="send" type="submit">发送</button>
     </form>
