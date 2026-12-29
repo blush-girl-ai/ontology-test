@@ -297,13 +297,24 @@ class MesAgent:
                     started=started,
                 )
 
+            # 模型调完工具后**可能不产出任何文字**（实测 DeepSeek 中转会出现这种轮次）：
+            # SDK 的 final_output 就是空串，于是回答、落盘 trace 的 answer 全是空的，
+            # 用户在界面上只看到一片空白。
+            # 这里不编造结论（编造比空更坏），只如实说明发生了什么，并指路到工具返回。
+            answer = str(result.final_output or "").strip()
+            if not answer:
+                answer = (
+                    f"（本轮模型未产出文字结论；已调用 {tool_count} 次本体查询，"
+                    "查询结果见上方工具返回。）"
+                )
+
             yield self._emit(
                 buffer,
                 "run_end",
                 {
                     "run_id": run_id,
                     "status": "ok",
-                    "answer": str(result.final_output or ""),
+                    "answer": answer,
                     "tool_calls": tool_count,
                     "duration_ms": int((time.perf_counter() - started) * 1000),
                 },

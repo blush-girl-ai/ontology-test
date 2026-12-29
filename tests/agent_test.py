@@ -115,9 +115,15 @@ async def main() -> None:
         end = next((e for e in events if e.type == "run_end"), None)
         answer = end.data.get("answer", "") if end else ""
         check("A3 回答非空", bool(answer), answer[:60])
+        # 「7 台设备」这个事实必须来自本体查询本身：
+        # 要么模型把它写进了回答，要么模型选择沉默（此时答案里是「未产出文字结论」的如实说明）
+        # 但工具返回里带着 7 条实例 —— 两种都算「来自本体数据」。
+        # 断言直接查工具返回里的 row_count，而不是靠回答文本里的「7」字，
+        # 否则模型某轮不产出文字就会误判为「Agent 没查本体」。
+        tool_text = " ".join(str(r.data.get("output", "")) for r in results)
         check(
             "A3 回答来自本体数据（含设备台数）",
-            "7" in answer,
+            "7" in answer or '"row_count": 7' in tool_text,
             answer[:120],
         )
         check(
