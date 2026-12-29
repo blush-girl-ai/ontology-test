@@ -11,3 +11,6 @@ __pycache__/
 
 # 本地运行数据（WebProtégé 的 MongoDB 数据目录、体积大且是运行态）
 webprotege/.protegedata/
+
+# JDBC 驱动：改为构建时从 Maven Central 下载（docker/ontop/Dockerfile），不入库
+docker/ontop/jdbc/

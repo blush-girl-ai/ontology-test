@@ -46,7 +46,12 @@ services:
   # 映射与 TBox 由 docker/ontop/generate_mapping.py 从本体 TTL 生成（详见 docker/ontop/README.md）。
   ontop:
     container_name: mes-ontology-ontop
-    image: ontop/ontop@sha256:d19a2055b02812c8ecc0a00cca1733c1669c4143dfeb728acbfdff92b45e94d7  # 5.5.0
+    # 官方镜像不含 JDBC 驱动，这里用 docker/ontop/Dockerfile 在构建期
+    # 从 Maven Central 下载并校验 sha256 后放进 /opt/ontop/jdbc/
+    build:
+      context: ./docker/ontop
+      dockerfile: Dockerfile
+    image: mes-ontology/ontop:5.5.0
     restart: unless-stopped
     depends_on:
       pg:
@@ -70,8 +75,6 @@ services:
     volumes:
       # 生成的本体与映射（只读；改本体后重跑生成脚本再重建容器）
       - ./docker/ontop:/opt/ontop/data:ro
-      # PostgreSQL JDBC 驱动：官方镜像不含驱动，启动脚本扫描 /opt/ontop/jdbc/*
-      - ./docker/ontop/jdbc:/opt/ontop/jdbc:ro
 
 volumes:
   mes-ontology-pgdata:

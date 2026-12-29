@@ -1,0 +1,7 @@
+# 构建上下文只需要 Dockerfile。
+# 运行期文件（本体 / 映射）由 compose 以只读卷挂到 /opt/ontop/data，
+# JDBC 驱动由多阶段构建放进镜像，不再从仓库或本地目录取。
+jdbc/
+*.ttl
+*.obda
+README.md
