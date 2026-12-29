@@ -38,7 +38,7 @@ async def main() -> None:
     async with Client(params) as client:
         tools = await client.list_tools()
         names = sorted(t.name for t in tools.tools)
-        check("stdio 握手成功且 7 个工具可见", len(names) == 7, str(names))
+        check("stdio 握手成功且 9 个工具可见", len(names) == 9, str(names))
 
         r = await client.call_tool(
             "trace_lot", {"lot_code": "CELL-LOT-2612-A02", "direction": "forward"}

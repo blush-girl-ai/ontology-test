@@ -134,5 +134,32 @@ def readonly_sql(sql: str) -> dict:
     return store.readonly_sql(sql)
 
 
+@server.tool(
+    description=(
+        "SPARQL 只读查询（走 Ontop 端点，数据仍是 PG 里那一份，不复制）。"
+        "只接受 SELECT / ASK。相对 SQL 通路的增量：能用本体词汇做**子类推理**，"
+        "例如 `?s rdf:type <http://example.org/mes-battery#Equipment>` 会返回"
+        "Coater / Roller 等子类的实例。"
+    ),
+    structured_output=True,
+)
+@_guard
+def sparql_query(sparql: str) -> dict:
+    return store.sparql_query(sparql)
+
+
+@server.tool(
+    description=(
+        "按类查实例，**自动含子类实例**（Ontop 按本体推理）。"
+        "type_iri 传完整 IRI，例如 http://example.org/mes-battery#Equipment。"
+        "想查「所有设备」用它；手写 SQL 通路做不到这个语义。"
+    ),
+    structured_output=True,
+)
+@_guard
+def entities_by_type(type_iri: str, limit: int = 50) -> dict:
+    return store.entities_by_type(type_iri, limit)
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")

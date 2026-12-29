@@ -51,9 +51,11 @@ async def main() -> None:
                 "out_of_spec_params",
                 "graph_view",
                 "readonly_sql",
+                "sparql_query",
+                "entities_by_type",
             ]
         )
-        check("T0 7 个工具全部注册", names == expected, str(names))
+        check("T0 9 个工具全部注册", names == expected, str(names))
         check(
             "T0 全部带 output_schema",
             all(getattr(t, "output_schema", None) for t in tools.tools),
@@ -253,6 +255,63 @@ async def main() -> None:
             r.get("error") == "timeout",
             str(r.get("message"))[:70],
         )
+
+        # ---- T17 SPARQL 数据层（Ontop）----
+        # 端点不可达时跳过而不是失败：Ontop 是 compose 里的可选服务，
+        # 本地没起容器时不应让整套冒烟测试挂掉。
+        ping = await call(client, "sparql_query", {"sparql": "ASK { ?s ?p ?o }"})
+        if ping.get("error") == "endpoint_unreachable":
+            print("SKIP  T17 SPARQL 数据层（Ontop 端点未启动，跳过）")
+        else:
+            check("T17 ASK 查询可用", ping.get("boolean") is True, str(ping))
+
+            r = await call(
+                client,
+                "sparql_query",
+                {
+                    "sparql": (
+                        "PREFIX mes: <http://example.org/mes-battery#> "
+                        "SELECT ?n WHERE { ?s mes:name ?n } LIMIT 3"
+                    )
+                },
+            )
+            check(
+                "T17 SELECT 查询返回结构化结果",
+                r.get("query_form") == "SELECT" and r.get("row_count") == 3,
+                str(r.get("rows")),
+            )
+
+            r = await call(
+                client,
+                "sparql_query",
+                {"sparql": "INSERT DATA { <http://x/a> <http://x/b> <http://x/c> }"},
+            )
+            check(
+                "T17 写操作被拒（只放行 SELECT/ASK）",
+                r.get("error") == "readonly_only",
+                str(r.get("error")),
+            )
+
+            r = await call(
+                client,
+                "entities_by_type",
+                {"type_iri": "http://example.org/mes-battery#Equipment"},
+            )
+            names = [e["name"] for e in r.get("entities", [])]
+            check(
+                "T17 entities_by_type 含子类实例（Ontop 推理）",
+                r.get("row_count", 0) >= 7
+                and any(n == "涂布机01" for n in names)
+                and any(n == "辊压机01" for n in names),
+                f"count={r.get('row_count')} names={names}",
+            )
+
+            r = await call(client, "entities_by_type", {"type_iri": "mes:Equipment"})
+            check(
+                "T17 entities_by_type 拒绝前缀名（要求完整 IRI）",
+                r.get("error") == "bad_type_iri",
+                str(r.get("error")),
+            )
 
         # ---- 其它：find_entities / describe_entity ----
         r = await call(client, "find_entities", {"keyword": "涂布"})

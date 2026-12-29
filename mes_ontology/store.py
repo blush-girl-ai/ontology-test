@@ -13,8 +13,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from typing import Any, Sequence
 
@@ -52,6 +56,13 @@ VOCAB_LIKE = (MES + "%", "http://www.w3.org/%")
 # --------------------------------------------------------------------------
 DEFAULT_DSN = "host=127.0.0.1 port=5434 dbname=ontology user=ontology_ro password=ro-demo"
 DEFAULT_TIMEOUT = 3.0
+
+# --- SPARQL 数据层（Ontop）：把同一份 PG 数据暴露成可做子类推理的知识图谱端点 ---
+SPARQL_ENDPOINT = os.environ.get(
+    "MES_SPARQL_ENDPOINT", "http://127.0.0.1:8080/sparql"
+)
+SPARQL_TIMEOUT = float(os.environ.get("MES_SPARQL_TIMEOUT", "10"))
+SPARQL_ROW_LIMIT = 200
 
 FIND_LIMIT = 50  # find_entities：按命中的三元组行计
 NODE_LIMIT = 100  # graph_view 节点（d2 去重后 36、d3 68；60 会让 d2 就开始截断）
@@ -715,5 +726,174 @@ def readonly_sql(sql: str) -> dict:
                 "rows": [list(r) for r in s.rows],
             }
             for s in sets
+        ],
+    }
+
+
+# --------------------------------------------------------------------------
+# 8. SPARQL 数据层（Ontop）
+# --------------------------------------------------------------------------
+# 为什么要这一层：SQL 通路是「手写谓词常量」的，Agent 查「所有设备」必须自己拼
+# `type = Coater or type = Roller or ...`；Ontop 通路把本体当语义层，
+# `?x a mes:Equipment` 就能查出全部子类实例（实测 7 个，含 Coater/Roller）。
+# 两者读同一份 PG 数据 —— 不复制、不落 RDF 副本。
+
+_SPARQL_READ_FORMS = ("SELECT", "ASK")
+_SPARQL_WRITE_FORMS = (
+    "INSERT",
+    "DELETE",
+    "LOAD",
+    "CLEAR",
+    "CREATE",
+    "DROP",
+    "COPY",
+    "MOVE",
+    "ADD",
+)
+
+
+def sparql_form(text: str) -> str:
+    """取 SPARQL 的查询形式（SELECT / ASK / UPDATE / …）。
+
+    逐字符扫描，**跳过** `<IRI>` 与 `"字符串"` 区域后再处理 `#` 注释——
+    否则 `mes-battery#` 这种 IRI 里的 `#` 会被误当注释起点。
+    不用正则，是为了不引入「语句分类正则」这一类容易写漏的判断。
+    """
+    i, n, kept = 0, len(text), []
+    while i < n:
+        ch = text[i]
+        if ch == "<":
+            j = text.find(">", i)
+            i = (j + 1) if j != -1 else n
+            continue
+        if ch == '"':
+            j = text.find('"', i + 1)
+            i = (j + 1) if j != -1 else n
+            continue
+        if ch == "#":
+            j = text.find("\n", i)
+            i = (j + 1) if j != -1 else n
+            continue
+        kept.append(ch)
+        i += 1
+    for token in "".join(kept).split():
+        up = token.upper()
+        if up in _SPARQL_READ_FORMS or up in _SPARQL_WRITE_FORMS:
+            return up
+    return "UNKNOWN"
+
+
+def _sparql_http(query: str) -> dict:
+    """打 Ontop SPARQL 端点。返回原始 JSON-LD 结果或错误 dict。"""
+    url = SPARQL_ENDPOINT + "?" + urllib.parse.urlencode({"query": query})
+    req = urllib.request.Request(
+        url, headers={"Accept": "application/sparql-results+json"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=SPARQL_TIMEOUT) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")[:400]
+        return {"error": "sparql_error", "status": exc.code, "message": body}
+    except urllib.error.URLError as exc:
+        return {
+            "error": "endpoint_unreachable",
+            "message": f"{exc.reason}（端点 {SPARQL_ENDPOINT}；Ontop 容器是否在跑？）",
+        }
+    except json.JSONDecodeError as exc:
+        return {"error": "sparql_error", "message": f"响应不是合法 JSON：{exc}"}
+    except Exception as exc:
+        return {"error": "sparql_error", "message": f"{type(exc).__name__}: {exc}"}
+
+
+def sparql_query(sparql: str) -> dict:
+    """只读 SPARQL 查询（仅 SELECT / ASK）。
+
+    与 `readonly_sql` 同样的定位：逃生舱，不做语句级细粒度限制。
+    护栏有三道：查询形式白名单（只放行 SELECT/ASK）、HTTP 超时、返回行数上限。
+    """
+    text = (sparql or "").strip()
+    if not text:
+        return {"error": "empty_sparql", "message": "sparql 不能为空"}
+    form = sparql_form(text)
+    if form not in _SPARQL_READ_FORMS:
+        return {
+            "error": "readonly_only",
+            "message": f"只允许 SELECT / ASK 查询，收到 {form}",
+        }
+    payload = _sparql_http(text)
+    if "error" in payload:
+        return payload
+
+    if "boolean" in payload:  # ASK
+        return {
+            "query_form": "ASK",
+            "boolean": bool(payload["boolean"]),
+            "row_count": 1,
+            "truncated": False,
+        }
+
+    bindings = payload.get("results", {}).get("bindings", [])
+    truncated = len(bindings) > SPARQL_ROW_LIMIT
+    if truncated:
+        bindings = bindings[:SPARQL_ROW_LIMIT]
+    columns = list(bindings[0].keys()) if bindings else []
+    rows = [[b.get(c, {}).get("value") for c in columns] for b in bindings]
+    value_types = {
+        c: (
+            bindings[0][c].get("datatype")
+            or ("rdf:langString" if bindings[0][c].get("xml:lang") else "xsd:string")
+        )
+        for c in columns
+        if c in bindings[0]
+    }
+    return {
+        "query_form": "SELECT",
+        "columns": columns,
+        "value_types": value_types,
+        "row_count": len(rows),
+        "truncated": truncated,
+        "rows": rows,
+    }
+
+
+def entities_by_type(type_iri: str, limit: int = 50) -> dict:
+    """按类查实例 —— **含子类推理**，这是 Ontop 通路相对 SQL 通路的核心增量。
+
+    `type_iri` 必须是完整 IRI（端点不认前缀名，前缀名要在查询里自己 PREFIX）。
+    """
+    iri = (type_iri or "").strip()
+    if not iri:
+        return {"error": "empty_type_iri", "message": "type_iri 不能为空"}
+    if not iri.startswith(("http://", "https://", "urn:")):
+        return {
+            "error": "bad_type_iri",
+            "message": "type_iri 必须是完整 IRI，例如 http://example.org/mes-battery#Equipment",
+        }
+    limit = max(1, min(int(limit), 500))
+    query = (
+        "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n"
+        f"PREFIX mes: <{MES}>\n"
+        "SELECT ?s ?name WHERE {\n"
+        f"  ?s rdf:type <{iri}> .\n"
+        "  OPTIONAL { ?s mes:name ?name }\n"
+        f"}}\nLIMIT {limit + 1}"
+    )
+    res = sparql_query(query)
+    if "error" in res:
+        return res
+    rows = res.get("rows", [])
+    truncated = len(rows) > limit
+    if truncated:
+        rows = rows[:limit]
+    return {
+        "type_iri": iri,
+        "limit": limit,
+        "row_count": len(rows),
+        "truncated": truncated,
+        "note": "结果含子类实例（Ontop 按本体做推理），SQL 通路做不到这一点",
+        "entities": [
+            {"iri": r[0], "local_name": local(r[0]), "name": (r[1] if len(r) > 1 else None)}
+            for r in rows
         ],
     }
