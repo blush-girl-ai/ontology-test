@@ -1,7 +1,7 @@
 [project]
 name = "mes-ontology"
-version = "0.1.0"
-description = "本体数据接入 Agent 的收口接口（MCP Server / stdio）"
+version = "0.2.0"
+description = "本体数据接入 Agent 的收口接口（MCP Server / stdio）+ DeepSeek 驱动的本体问答 Agent"
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=2.4.1",
