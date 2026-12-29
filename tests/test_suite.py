@@ -12,6 +12,8 @@ CI 需要 pytest 的报告格式与失败定位，所以这里加一层**最薄�
 注意：三个脚本按顺序执行且顺序有意义 —— `loader_test.py` 会 TRUNCATE 后重灌数据，
 必须排在读数据的 `smoke_test.py` / `stdio_test.py` 之后。
 
+`ontology_test.py` 只读 TTL、不连数据库，因此排在最前面，不受灌库顺序影响。
+
 `agent_test.py` 需要 DeepSeek key，CI 没有密钥时会自行打印 SKIP 并以 0 退出，
 因此可以安全地纳入 CI（见该文件顶部的说明）。
 """
@@ -27,7 +29,13 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS_DIR = os.path.join(ROOT, "tests")
 
-SCRIPTS = ["smoke_test.py", "stdio_test.py", "loader_test.py", "agent_test.py"]
+SCRIPTS = [
+    "ontology_test.py",
+    "smoke_test.py",
+    "stdio_test.py",
+    "loader_test.py",
+    "agent_test.py",
+]
 
 
 @pytest.mark.parametrize("script", SCRIPTS)

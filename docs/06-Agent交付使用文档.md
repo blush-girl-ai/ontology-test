@@ -183,6 +183,8 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 ```powershell
 # 既有测试（回归）
 .\.venv\Scripts\python.exe -m pytest tests/ -v
+# 只跑本体一致性（TTL 层，不连库）
+.\.venv\Scripts\python.exe tests\ontology_test.py
 # 只跑 Agent 端到端
 .\.venv\Scripts\python.exe tests\agent_test.py
 ```
@@ -198,6 +200,9 @@ $env:AI_OPENAI_API_KEY = 'sk-...'
 > 模块级 `main()`（`loader_test` 于是提前 TRUNCATE 重灌，基线不一致时直接 `INTERNALERROR`）；
 > pytest 9 又改了默认值，两版行为不一致。钉死收集范围后，CI 行为不再随 pytest 版本漂移，
 > 任何 `tests/test_*.py` 临时脚本也不会被直接导入（例如带本机绝对路径的那种）。
+>
+> 📌 `tests/ontology_test.py`（T18 本体一致性）由 `tests/test_suite.py` 以**子进程**方式跑，
+> 与其它脚本同源；它只读 TTL、不连数据库，因此排在最前面，不受灌库顺序影响。
 
 `tests/agent_test.py` 覆盖：
 

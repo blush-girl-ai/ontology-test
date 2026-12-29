@@ -397,8 +397,10 @@ POST 语义保留（问题在 body 里，不进 URL、不进日志），断线�
 >
 > **后续处置结果（见 `docs/07-本体落库与自然语言转换.md`）**：
 > `ontology/mes-battery.ttl` 的改写经核查是**正确的 OWL 建模修正**（86 个个体补 `owl:NamedIndividual`，
-> 810 基线里 0 个声明），已连同本轮「检验标准」建模一并入库，并把全部断言重基线到 **963 三元组**；
-> `tests/test_ontology.py` **仍不入库**（硬编码 Windows 绝对路径会让 ubuntu CI 收集期报错），继续留在本地。
+> 810 基线里 0 个声明），已连同「检验标准 / 单件级检验项」建模一并入库，并把全部断言重基线到 **1073 三元组**；
+> `tests/test_ontology.py` 也已**改造成可移植的断言式测试 `tests/ontology_test.py`（T18）入库**
+> （路径由仓库根推导 + `__main__` 守卫 + 接入 `tests/test_suite.py` 跑在 CI 里），
+> 探索用的打印脚本保留在 `tools/ontology_probe.py`。
 
 ---
 

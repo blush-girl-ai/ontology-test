@@ -178,6 +178,7 @@ web/graph.json|js             导出的图数据（js 供 file:// 下 <script sr
 tests/smoke_test.py           T0–T9 + T11/T13/T14/T16/T17
 tests/stdio_test.py           真实 stdio 子进程握手
 tests/loader_test.py          T10 幂等 + T12 保真
+tests/ontology_test.py        T18 本体一致性（TTL 层，只读文件不连库）
 tests/agent_test.py           Agent 端到端（真实 LLM + 真实 MCP）
 tests/test_suite.py           pytest 包装层：把上面几个脚本当子进程跑（CI 用）
 tools/ontology_probe.py       本体速查脚本：直接对 TTL 跑 SPARQL（不连库、不被 pytest 收集）
@@ -370,6 +371,7 @@ git checkout feature/ontop-hardening
 | T15 | 真实 stdio 子进程握手、9 工具可见 | `stdio_test.py` |
 | T16 | 逃生舱多语句返回全部结果集（不静默丢弃） | `smoke_test.py` |
 | **T17** | **SPARQL 数据层**：ASK / SELECT 可用；写操作被拒；`entities_by_type` 含子类实例；拒绝前缀名 | `smoke_test.py` |
+| **T18** | **本体一致性（TTL 层）**：1073 三元组；12 条工艺参数；超差恰为 A02 面密度+辊压厚度；4 条标准的上下限/单位逐条核对；16 个检验项的依据/实测来源/结论齐全，且**单项结论与「采集值 vs 标准上下限」独立复算一致**；检验单级 `inspectedAgainst` 已清空 | `ontology_test.py` |
 | — | vis-network SRI 实算匹配；`web/graph.json` 与 `graph_view` 产出一致 | 手工核验 |
 
 > **为什么 T11/T12 必须单独存在**：行数不变**不能**证明 lang/datatype 没被丢成 `''`——
