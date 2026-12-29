@@ -1039,9 +1039,12 @@ SCHEMA_KIND_LABELS = {
 SCHEMA_KIND_ORDER = {"class": 0, "object_property": 1, "datatype_property": 2}
 SCHEMA_KINDS = ("class", "object_property", "datatype_property")
 SCHEMA_MAX_LIMIT = 200
-SCHEMA_PROP_CAP = 60  # 单个类最多回多少条属性（字段多的表有 100+ 列）
-SCHEMA_COLUMN_CAP = 40  # 单个类最多回多少个字段名（LLM 上下文预算）
-SCHEMA_RELATION_CAP = 40  # 单张表最多回多少条外键关系
+# 单页默认回多少个字段（LLM 上下文预算）。字段多的表用 offset 翻页取全部，
+# 所以「页大小」不再等于「这张表有多少字段」——早期版本把两者混为一谈，
+# 结果 BAT_PD_PRODUCT1（真实 965 列）的 column_count 被报成 61。
+SCHEMA_COLUMN_CAP = 40
+SCHEMA_COLUMN_LIMIT_MAX = 500  # 单页字段上限：宽表一页取完更省事
+SCHEMA_RELATION_CAP = 200  # 单张表最多回多少条外键关系（实测真实最大 39）
 SCHEMA_CANDIDATE_CAP = 4000  # 关键词候选集上限，防止 ILIKE 命中上万行
 
 
@@ -1321,9 +1324,12 @@ def schema_search(
 
 # --- 3. schema_class_detail：一个类（= 一张物理表）的详情 ---
 SQL_SCHEMA_SUBJECT = "SELECT p, o, o_kind FROM triples WHERE s = %s ORDER BY p, o"
+# 不设 LIMIT：字段多的表有 900+ 个属性，截断会让 column_count 变成假数字，
+# 还会把外键关系整个挤掉（列名按字母序排在关系前面）。
 SQL_SCHEMA_DOMAIN_PROPS = (
-    "SELECT DISTINCT s FROM triples WHERE p = %s AND o = %s ORDER BY s LIMIT %s"
+    "SELECT DISTINCT s FROM triples WHERE p = %s AND o = %s ORDER BY s"
 )
+SQL_SCHEMA_PROP_TYPES = "SELECT s, o FROM triples WHERE s = ANY(%s) AND p = %s"
 SQL_SCHEMA_PROP_FIELDS = """
     SELECT s, p, o FROM triples
     WHERE s = ANY(%s) AND p = ANY(%s)
@@ -1340,8 +1346,24 @@ def _subject_facts(iri: str, source: str) -> dict[str, list[str]]:
     return facts
 
 
-def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
-    """一个类（物理表）的详情：中文名、物理表名、主键、字段与外键。"""
+def schema_class_detail(
+    iri: str,
+    source: str = "bat2024",
+    offset: int = 0,
+    limit: int = SCHEMA_COLUMN_CAP,
+) -> dict:
+    """一个类（物理表）的详情：中文名、物理表名、主键、字段与外键。
+
+    字段可能非常多（最宽的 BAT_PD_PRODUCT1 有 965 列），所以约定：
+
+    - `column_count` / `relation_count` 是**真实总数**，不是本次返回的条数；
+    - `columns` 是**分页**结果：还有字段就用 `offset` 继续翻，
+      返回里的 `next_offset` 直接给出下一次要传的 offset；
+    - 每个字段都带 `iri`，可以原样喂给 schema_property_detail，不用自己拼。
+
+    实测（2026-12，bat2024 库）：BAT_WIP_ORDER 51 字段 + 1 外键，
+    BAT_PD_PRODUCT1 965 字段 + 0 外键。
+    """
     src, err = _schema_source(source)
     if err:
         return err
@@ -1361,15 +1383,42 @@ def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
     prop_iris = [
         r[0]
         for r in run_query(
-            SQL_SCHEMA_DOMAIN_PROPS,
-            (RDFS_DOMAIN, key, SCHEMA_PROP_CAP + 1),
-            source=src.key,
+            SQL_SCHEMA_DOMAIN_PROPS, (RDFS_DOMAIN, key), source=src.key
         ).rows
     ]
-    truncated = len(prop_iris) > SCHEMA_PROP_CAP
-    prop_iris = prop_iris[:SCHEMA_PROP_CAP]
-    prop_facts: dict[str, dict[str, list[str]]] = {}
+    types_by_prop: dict[str, set[str]] = {}
     if prop_iris:
+        for s, o in run_query(
+            SQL_SCHEMA_PROP_TYPES, (prop_iris, RDF_TYPE), source=src.key
+        ).rows:
+            types_by_prop.setdefault(s, set()).add(o)
+
+    # 字段优先口径（与 _kind_of_types 一致）：同时双标的主键列算字段；
+    # 只标 ObjectProperty 的才是真外键关系。
+    dt_type = SCHEMA_KIND_TYPES["datatype_property"]
+    obj_type = SCHEMA_KIND_TYPES["object_property"]
+    column_iris = [s for s in prop_iris if dt_type in types_by_prop.get(s, ())]
+    relation_iris = [
+        s
+        for s in prop_iris
+        if obj_type in types_by_prop.get(s, ())
+        and dt_type not in types_by_prop.get(s, ())
+    ]
+
+    try:
+        offset = max(0, int(offset))
+    except (TypeError, ValueError):
+        offset = 0
+    try:
+        limit = max(1, min(int(limit), SCHEMA_COLUMN_LIMIT_MAX))
+    except (TypeError, ValueError):
+        limit = SCHEMA_COLUMN_CAP
+    page_iris = column_iris[offset : offset + limit]
+    rel_page = relation_iris[:SCHEMA_RELATION_CAP]
+
+    prop_facts: dict[str, dict[str, list[str]]] = {}
+    wanted_iris = page_iris + rel_page
+    if wanted_iris:
         wanted = [
             RDF_TYPE,
             RDFS_LABEL,
@@ -1383,7 +1432,7 @@ def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
             PHYS_JOIN_TABLE,
         ]
         for s, p, o in run_query(
-            SQL_SCHEMA_PROP_FIELDS, (prop_iris, wanted), source=src.key
+            SQL_SCHEMA_PROP_FIELDS, (wanted_iris, wanted), source=src.key
         ).rows:
             prop_facts.setdefault(s, {}).setdefault(p, []).append(o)
 
@@ -1393,6 +1442,7 @@ def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
         if kind == "column":
             columns.append(
                 {
+                    "iri": s,
                     "column": (f.get(PHYS_COLUMN_NAME) or f.get(RDFS_LABEL) or [None])[0],
                     # 只给类型短名（xsd:integer），完整 IRI 对建模没有额外信息量
                     "type": local((f.get(RDFS_RANGE) or [""])[0]) or None,
@@ -1413,6 +1463,7 @@ def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
                 }
             )
     columns.sort(key=lambda c: (c["column"] or ""))
+    has_more = offset + len(page_iris) < len(column_iris)
     return {
         "source": src.key,
         "iri": key,
@@ -1423,12 +1474,19 @@ def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
         "table": (facts.get(PHYS_TABLE_NAME) or [None])[0],
         "db_schema": (facts.get(PHYS_SCHEMA_NAME) or [None])[0],
         "primary_key": _json_list((facts.get(PHYS_PRIMARY_KEY) or [None])[0]),
-        "column_count": len(columns),
-        "columns": columns[:SCHEMA_COLUMN_CAP],
-        "columns_truncated": len(columns) > SCHEMA_COLUMN_CAP,
-        "relation_count": len(relations),
+        # 真实总数
+        "column_count": len(column_iris),
+        "relation_count": len(relation_iris),
+        # 分页
+        "column_offset": offset,
+        "column_page_size": limit,
+        "columns": columns,
+        "has_more_columns": has_more,
+        "next_offset": offset + len(page_iris) if has_more else None,
+        "columns_truncated": has_more,
         "relations": relations,
-        "truncated": truncated,
+        "relations_truncated": len(relation_iris) > SCHEMA_RELATION_CAP,
+        "truncated": len(relation_iris) > SCHEMA_RELATION_CAP,
     }
 
 

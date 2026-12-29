@@ -69,16 +69,46 @@ mes_ontology/store.py
 | --- | --- | --- |
 | `schema_stats(source)` | 规模摘要：类/属性/表/外键/映射风格分布 | ~650 字符 |
 | `schema_search(keyword, kind, limit, source)` | 按中文标签/英文名/物理表名/字段名检索 | 分页，上限 200 |
-| `schema_class_detail(iri, source)` | 一个类（=一张表）：中文名、表名、主键、字段、外键 | 1–8 KB |
+| `schema_class_detail(iri, source, offset, limit)` | 一个类（=一张表）：中文名、表名、主键、字段、外键 | 分页，单页 ≤500 字段 |
 | `schema_property_detail(iri, source)` | 一个属性：字段/外键详情、起止列、基数 | ~800 字符 |
 | `schema_table_map(keyword, limit, source)` | **关系库视角**：表 ↔ 类 ↔ 出向/入向外键 | ~2.5 KB |
 
 设计上的三个取舍：
 
 1. **不给 bat2024 生成 Ontop 映射。** 7,036 + 52,487 的属性规模下，`.obda` 会大到 Ontop 起不来；而且这份本体是 schema 本体，SPARQL 的子类推理价值有限（只有 25 条 subClassOf）。CI 的门禁「TTL 改了必须重新生成映射」因此**只覆盖 `ontology/mes-battery.ttl`**（`docker/ontop/generate_mapping.py` 里 TTL 路径是写死的）。
-2. **不做全量导出。** `schema_overview` 那套「一次性返回全部类与属性」在 1,766 类 / 52,487 属性下不可用，所以新增工具全部是**分页 + 按需展开**，并对字段/关系条数设了上限（`SCHEMA_COLUMN_CAP` / `SCHEMA_RELATION_CAP`）。
+2. **不做全量导出。** `schema_overview` 那套「一次性返回全部类与属性」在 1,766 类 / 52,487 属性下不可用，所以新增工具全部是**分页 + 按需展开**（`schema_search` 的 `limit` 上限 200；`schema_class_detail` 的 `columns` 按 `offset`/`limit` 翻页，单页上限 500）。
 3. **关键词先走谓词索引再回表。** 直接对 44.6 万行做 `ILIKE` + 多表 join 会超过 3 秒护栏（会被 `conn.cancel()` 掐掉）；先在 `rdfs:label` / `skos:altLabel` / `phys:tableName` / `phys:columnName` 上过滤出候选集（上限 4,000），再用 `s = ANY(...)` 回表，实测 2 秒内。
 4. **检索结果按「类 → 关系 → 字段」排序。** 否则 `kind=all` 会被上万个字段属性淹没（实测「WIPORDER」命中 1,354 个字段 vs 33 个类），Agent 限 30 条就只看得到字段，看不到「有哪些表」。
+
+### 3.1 宽表口径修正（实测发现的 bug）
+
+首版 `schema_class_detail` 把「单页上限」当成了「这张表的字段总数」：
+
+- 属性查询带 `LIMIT 61` → `BAT_PD_PRODUCT1`（真实 965 列）的 `column_count` 被报成 **61**（错的）；
+- 字段列表再截在 40 → 模型以为字段就这么多；
+- 模型于是开始**自己拼属性 IRI** 去补查，实测一次提问产生 20 次 `schema_property_detail` 调用，其中 **12 次 `not_found`**（猜的 `BatWipOrder_STATUS`、`BatWipOrder_QUANTITY` 等根本不存在）。
+
+修正后的口径：
+
+| 项 | 修正前 | 修正后 |
+| --- | --- | --- |
+| `column_count` / `relation_count` | 本页取到的条数（假数字） | **真实总数**（全量属性算） |
+| `columns` | 固定前 40 个 | 分页：`offset` + `limit`（≤500），返回 `next_offset` / `has_more_columns` |
+| 字段 `iri` | 不给 | 每个字段都带 `iri`，可直接喂给 `schema_property_detail` |
+| 属性上限 | `LIMIT 61` | 无上限（实测最宽的类 965 个属性，查询 94 ms） |
+
+外键与字段是**分开取**的：早先 `LIMIT 61` 按 IRI 字母序取，列名排在关系前面，宽表的外键会被整个挤掉；
+现在字段与关系分别判定（字段优先口径不变），`relation_count` 同样是真值。
+
+效果（同一个问题，BAT_WIP_ORDER 的字段与外键）：
+
+| | 修正前 | 修正后 |
+| --- | --- | --- |
+| 工具调用次数 | 20 | 4 |
+| `not_found` | 12 | **0** |
+| 列出的字段 | 45 / 51（缺 6 个） | **51 / 51** |
+
+修正后模型自己翻页两次（`offset=0`、`offset=40`）取全字段，并如实标注「该库不含业务数据」。
 
 ## 4. 方案 A：查询脚本与汇报统计
 
@@ -118,7 +148,7 @@ docker exec mes-ontology-pg psql -U postgres -d ontology_bat2024 -c "GRANT SELEC
 
 ## 6. 测试
 
-`tests/schema_test.py`（30 条断言，已进 `tests/test_suite.py`）守的是**结构性**结论：
+`tests/schema_test.py`（34 条断言，已进 `tests/test_suite.py`）守的是**结构性**结论：
 
 1. 两个数据源注册了、DSN 不同、命名空间不同、环境变量独立；
 2. 未注册的数据源报错，不静默回落；
@@ -126,7 +156,8 @@ docker exec mes-ontology-pg psql -U postgres -d ontology_bat2024 -c "GRANT SELEC
 4. bat2024 库计数与 **TTL 独立复算**一致（不采信数据库自述）；
 5. 中文关键词能命中类、字段名能命中数据属性、非法 `kind` 被拒；
 6. 类/属性详情给出表名、主键、起止列、目标表；
-7. 表反查的关系只含外键，不含字段。
+7. 表反查的关系只含外键，不含字段；
+8. **宽表口径**：`column_count` 是真实总数（965）、字段带 `iri`、分页翻完不重不漏。
 
 **CI 不灌 bat2024 库**（44.6 万三元组 + rdflib 解析 32MB Turtle 在 GitHub runner 上
 内存与耗时风险高），所以第 4–7 组在 CI 里整体 **SKIP**（打印 `SKIP` 而不是假通过）；

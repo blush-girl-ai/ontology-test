@@ -218,12 +218,19 @@ def schema_search(
         "查看 bat2024 schema 本体里一个**类**（= 一张物理表）的详情："
         "中文名、物理表名、所属库 schema、主键、字段清单与外键关系。"
         "iri 传完整 IRI，例如 urn:bat2024:onto:BatWipOrder（用 schema_search 拿）。"
+        "宽表字段可达 900+（BAT_PD_PRODUCT1 有 965 列）：`column_count` 是**真实总数**，"
+        "`columns` 是分页结果，返回里的 `next_offset` 就是下一页要传的 offset，"
+        "翻页即可取全，不要因为看到一页就以为字段只有这么少。"
+        "每个字段都带 `iri`，要查字段详情直接把它喂给 schema_property_detail，"
+        "**不要自己拼 IRI**（拼错会返回 not_found）。"
     ),
     structured_output=True,
 )
 @_guard
-def schema_class_detail(iri: str, source: str = "bat2024") -> dict:
-    return store.schema_class_detail(iri, source)
+def schema_class_detail(
+    iri: str, source: str = "bat2024", offset: int = 0, limit: int = 40
+) -> dict:
+    return store.schema_class_detail(iri, source, offset, limit)
 
 
 @server.tool(

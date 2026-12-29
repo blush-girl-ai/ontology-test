@@ -52,6 +52,10 @@ AGENT_INSTRUCTIONS = (
     "schema_property_detail / schema_table_map 5 个工具）：物理结构语义，"
     "回答「有哪些表、哪些字段、表之间怎么连」时用它；它**没有业务数据**，"
     "别拿它当事实来源报数值。\n"
+    "查 bat2024 表结构时：schema_class_detail 的 column_count 是**字段真实总数**，"
+    "columns 是分页，返回里带 next_offset —— 还有字段就继续翻页，"
+    "别看到一页就当成全部；字段详情用返回里的 iri 原样传给 schema_property_detail，"
+    "不要自己拼 IRI。\n"
     "跨库不查询：题目问到哪边就用哪边的工具，拿不到就明说。"
 )
 

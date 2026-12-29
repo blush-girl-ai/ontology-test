@@ -249,9 +249,44 @@ def main() -> int:
             f"{detail.get('column_count')} 字段",
         )
         check(
+            "S19 字段带 iri（模型不用自己拼 IRI）",
+            all(c.get("iri") for c in detail["columns"]),
+            f"{detail['columns'][0].get('iri') if detail['columns'] else None}",
+        )
+        check(
+            "S19 column_count 是真实总数，不是本页条数",
+            detail.get("column_count", 0) >= len(detail.get("columns", []))
+            and detail.get("has_more_columns") is True
+            and detail.get("next_offset") == len(detail.get("columns", [])),
+            f"total={detail.get('column_count')} page={len(detail.get('columns', []))} "
+            f"next={detail.get('next_offset')}",
+        )
+        check(
             "S19 类详情给出外键关系",
             detail.get("relation_count", 0) >= 1,
             f"{detail.get('relation_count')} 外键",
+        )
+
+        print("\n== 6b. 宽表分页（不重不漏） ==")
+        wide = store.schema_class_detail("urn:bat2024:onto:BatPdProduct1")
+        check(
+            "S19 宽表 column_count 是 965（不是截断后的 61）",
+            wide.get("column_count") == 965,
+            f"{wide.get('column_count')}",
+        )
+        seen, off = [], 0
+        while True:
+            page = store.schema_class_detail(
+                "urn:bat2024:onto:BatPdProduct1", offset=off, limit=200
+            )
+            seen += [c["column"] for c in page["columns"]]
+            if not page.get("has_more_columns"):
+                break
+            off = page["next_offset"]
+        check(
+            "S19 分页翻完不重不漏（965 个字段）",
+            len(seen) == len(set(seen)) == wide.get("column_count"),
+            f"取到 {len(seen)}，去重 {len(set(seen))}",
         )
         not_a_class = store.schema_class_detail("urn:bat2024:onto:CrossDockLink_Uom")
         check(
