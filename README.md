@@ -143,7 +143,10 @@ stdio MCP Server 的工作方式是：**客户端自己拉起子进程**，通�
 compose.yaml                  compose 项目 mes-ontology：pg + pgadmin + ontop
 docker/init/01-roles.sql      只读角色 + 默认权限 + REVOKE TEMP + 角色级超时
 docker/pgadmin/servers.json   pgAdmin 预注册连接（host=pg）
-docker/ontop/                 Ontop 配置与生成物（TBox + .obda 映射 + JDBC 驱动 + 踩坑记录）
+docker/ontop/                 Ontop 配置与生成物（TBox + .obda 映射 + 踩坑记录）
+docker/ontop/Dockerfile       Ontop 镜像构建：多阶段下载并校验 PostgreSQL JDBC 驱动
+docker/ontop/.dockerignore    构建上下文只留 Dockerfile（本体/映射运行期挂载）
+.github/workflows/ci.yml      GitHub Actions：compose 校验 + 映射同步校验 + pytest 集成
 ontology/                     测试本体 TTL + SHACL shapes
 mes_ontology/__init__.py
 mes_ontology/store.py         共享查询模块：DDL、SQL、SPARQL、整形、超时封装、多结果集
@@ -155,6 +158,7 @@ web/graph.json|js             导出的图数据（js 供 file:// 下 <script sr
 tests/smoke_test.py           T0–T9 + T11/T13/T14/T16/T17
 tests/stdio_test.py           真实 stdio 子进程握手
 tests/loader_test.py          T10 幂等 + T12 保真
+tests/test_suite.py           pytest 包装层：把上面三个脚本当子进程跑（CI 用）
 .vscode/mcp.json              VSCode 接入配置
 docs/                         方案、架构评审、代码实现讲解
 ```
@@ -207,6 +211,16 @@ pgAdmin 登录：`http://127.0.0.1:5050`，账号 `admin@example.com` / `admin-d
 连接已预注册（host = `pg`），首次连接密码手填 `mes-demo`。
 Ontop 门户：`http://127.0.0.1:8080/`（官方 Web UI，可直接敲 SPARQL）。
 
+**Ontop 镜像是本地构建的**（`mes-ontology/ontop:5.5.0`，不是直接拉官方镜像）：
+官方 `ontop/ontop` 不带任何 JDBC 驱动，而它的 classpath 扫的是 `/opt/ontop/jdbc/*`。
+`docker/ontop/Dockerfile` 用多阶段构建在**构建期**从 Maven Central 下载驱动并逐字节校验 sha256
+后放进 `/opt/ontop/jdbc/`——仓库里不再存二进制。改了 Dockerfile 要重新构建：
+
+```powershell
+docker compose build ontop
+docker compose up -d --force-recreate ontop
+```
+
 常用命令：
 
 ```powershell
@@ -236,7 +250,9 @@ docker compose down -v     # 停并删卷（会丢数据，需重新灌库）
    生成器有守卫检查（当前 382 条字面量均干净）。换本体前先跑一次生成器。
 9. **DSN 默认值里带口令**（`ro-demo` / `mes-demo`）：可用 `MES_DSN` / `MES_ADMIN_DSN` / `MES_SPARQL_ENDPOINT` 覆盖，
    投产前必须换成环境变量注入。
-10. 本步**不做**：RAG/向量检索、数据权限（ABAC/RBAC）、Agent Trace、本体编辑（接口只读）。
+10. **Ontop 镜像构建需要外网**：JDBC 驱动在构建期从 Maven Central 下载（内网/离线环境构建会失败）。
+    离线场景需改用内网制品源，或把驱动预置进本地镜像。
+11. 本步**不做**：RAG/向量检索、数据权限（ABAC/RBAC）、Agent Trace、本体编辑（接口只读）。
 
 ---
 
@@ -259,19 +275,50 @@ docker compose down -v     # 停并删卷（会丢数据，需重新灌库）
 ## 10. Git 分支
 
 ```
-main                          基线：本体收口 demo（7 工具 + PG + pgAdmin + Ontop）
-feature/ontop-sparql-tool    在基线上加 SPARQL 数据层（9 工具 + T17）
+main                          主线：基线 + SPARQL 数据层 + 工程化收口
+feature/ontop-sparql-tool    SPARQL 数据层的原始开发分支（已推送留档）
+feature/ontop-hardening      工程化收口：JDBC 构建化 + CI（已推送）
 ```
 
 ```powershell
 git branch -v                 # 看分支
-git checkout main             # 回到基线
-git checkout feature/ontop-sparql-tool
+git checkout main             # 回到主线
+git checkout feature/ontop-hardening
 ```
+
+远程仓库：<https://github.com/blush-girl-ai/ontology-test>（`main` 为默认分支）。
 
 ---
 
-## 11. 验收用例与测试覆盖
+## 11. CI（GitHub Actions）
+
+工作流：`.github/workflows/ci.yml`，`push`（`main` / `feature/**`）与 `pull_request` 触发。
+
+| job | 做什么 | 为什么 |
+| --- | --- | --- |
+| `lint` | `docker compose config -q` 校验编排文件 | 编排写错时**在 CI 就炸**，而不是等本地 `up -d` |
+| | 重新跑 `generate_mapping.py` 并 `git diff --exit-code` | 本体 TTL 改了但映射没重新生成，是一个**静默**的坑：端点继续按旧映射返回结果，本地看不出来 |
+| | `compileall` 字节码编译检查 | 语法错误不进主干 |
+| `test` | compose 起 PG + Ontop（Ontop 走构建），灌库后 `pytest tests/ -v` | 端到端验证：真实 PG、真实 Ontop 端点、真实 stdio 握手 |
+
+本地复现：
+
+```powershell
+.venv\Scripts\python.exe -m pip install pytest
+.venv\Scripts\python.exe -m pytest tests/ -v
+```
+
+`tests/test_suite.py` 是**最薄的一层包装**：项目原有三个测试脚本是独立脚本
+（各自 `anyio.run(main)` + 自带逐条 PASS/FAIL），不是 pytest 风格的 `test_` 函数——
+这是有意设计，脚本能脱离 pytest 直接跑。包装层不改动脚本，只用子进程执行并断言退出码，
+失败时把脚本输出原样带出来。
+
+> **注意**：`tests/loader_test.py` 会 TRUNCATE 后重灌数据，所以顺序是
+> `smoke_test` → `stdio_test` → `loader_test`，不能调换。
+
+---
+
+## 12. 验收用例与测试覆盖
 
 | 用例 | 内容 | 落在哪 |
 | --- | --- | --- |
@@ -300,3 +347,50 @@ git checkout feature/ontop-sparql-tool
 
 > **为什么 T5 要断言「d3 严格多于 d2」且「d3 ⊇ d2」**：曾经边 `LIMIT` 作用在过滤前的原始边上，
 > 导致 d2 与 d3 输出**完全相同**——depth 参数在 2 以上等于失效，而 `truncated=true` 照样返回。
+
+---
+
+## 13. 变更备注（工程化收口）
+
+本节记录每一项改动**改了什么、为什么改、怎么验证**，方便回溯。
+
+### 13.1 JDBC 驱动：入库二进制 → 构建时下载
+
+| | 改前 | 改后 |
+| --- | --- | --- |
+| 驱动来源 | `docker/ontop/jdbc/postgresql-42.7.15.jar` **提交进 Git**（1.17 MB 二进制） | 构建期从 Maven Central 下载，**不入库** |
+| 交付方式 | compose 挂载 `./docker/ontop/jdbc:/opt/ontop/jdbc:ro` | `docker/ontop/Dockerfile` 多阶段构建，驱动进镜像层 |
+| 完整性校验 | 无 | 构建时 `sha256sum -c` 校验（值写死在 Dockerfile 的 ARG 里） |
+| 供应链口径 | 与其它服务（digest 锁定）不一致 | 基础镜像 `FROM ontop/ontop@sha256:...` 同样 digest 锁定 |
+
+**为什么用多阶段**：Ontop 基础镜像自带的 CA 根证书过旧，
+`wget` 报 `cannot verify repo1.maven.org's certificate`。
+alpine 阶段的 CA 是新的，下载后再用 sha256 兜底。
+
+**验证**：`docker compose build ontop` 通过；镜像内
+`sha256sum /opt/ontop/jdbc/postgresql.jar` = `9776fca6…8881`（与 Maven Central 官方
+sha1 `b914f940…65c27` 交叉核对一致）；容器 healthy；SPARQL 端点仍返回 546 条事实。
+
+### 13.2 CI：新增 GitHub Actions
+
+新增 `.github/workflows/ci.yml`，两个 job：
+
+- `lint`：`docker compose config -q` + **映射与本体同步校验** + `compileall`。
+  同步校验是重点：本体 TTL 改了但没重跑生成器时，端点会继续按旧映射返回结果，
+  **本地完全看不出来**——`git diff --exit-code` 能把它变成 CI 红灯。
+- `test`：compose 起 PG + Ontop（走构建）→ 灌库 → `pytest tests/ -v`。
+
+新增 `tests/test_suite.py` 作为 pytest 包装层，**不改动**原有三个独立测试脚本。
+`pyproject.toml` 增加 `dev` 可选依赖组（`pytest>=8.0`）。
+
+**验证**：本地按 CI 的命令逐条实跑——`compose config` exit 0、生成物 `git diff` 无差异、
+`pytest tests/ -v` → **3 passed**（smoke 50/50、stdio 握手、loader 幂等+保真）。
+
+### 13.3 分支与远程
+
+- `feature/ontop-sparql-tool` 推送为**留档分支**（SPARQL 数据层的原始开发分支）。
+- 新分支 `feature/ontop-hardening` 承载本轮工程化收口，完成后快进合并进 `main`。
+- `main` 推到 <https://github.com/blush-girl-ai/ontology-test>，并设为默认分支。
+
+> **注意**：仓库是 **PUBLIC**。`compose.yaml` 与 `.vscode/mcp.json` 里的
+> `mes-demo` / `ro-demo` / `admin-demo` 是演示口令；投产前需改成环境变量注入。

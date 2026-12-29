@@ -38,7 +38,12 @@
 | `generate_mapping.py` | 生成器：从 `ontology/mes-battery.ttl` 拆出 TBox 并推导映射 |
 | `ontology-tbox.ttl` | **生成物**：TBox 本体（284 条），作为 Ontop 的 `--ontology` |
 | `mapping.obda` | **生成物**：原生映射（48 条规则），作为 Ontop 的 `--mapping` |
-| `jdbc/postgresql-42.7.15.jar` | PostgreSQL JDBC 驱动（官方镜像**不含**驱动，见下方踩坑） |
+| `Dockerfile` | Ontop 镜像构建：多阶段下载 PostgreSQL JDBC 驱动并校验 sha256 |
+| `.dockerignore` | 构建上下文只留 Dockerfile（本体/映射运行期挂载） |
+
+> JDBC 驱动**不再入库**：由 `Dockerfile` 在构建期从 Maven Central 下载，
+> 逐字节校验 sha256 后放进镜像的 `/opt/ontop/jdbc/`（官方镜像的 classpath 扫这个目录）。
+> 改驱动版本要同时改 Dockerfile 里的 `POSTGRES_JDBC_VERSION` 与 `POSTGRES_JDBC_SHA256`。
 
 `ontology-tbox.ttl` 与 `mapping.obda` 不要手工改，改本体后重新生成：
 
@@ -47,6 +52,9 @@ cd D:\desk\study\work\test
 .venv\Scripts\python.exe docker\ontop\generate_mapping.py
 docker compose up -d --force-recreate ontop
 ```
+
+> **漏跑生成器不会报错，端点只是继续按旧映射返回结果** —— 这是个静默的坑。
+> CI 的 `lint` job 会重新生成一遍并 `git diff --exit-code`，把它变成红灯。
 
 ## 为什么 TBox 和实例要拆成两份
 
@@ -91,8 +99,13 @@ Invoke-RestMethod "http://localhost:8080/sparql?query=$q" -Headers @{ Accept = '
 ## 踩坑记录（Ontop 5.5.0 实测）
 
 1. **官方镜像不带 JDBC 驱动**。`ontop/ontop` 的启动脚本 classpath 是
-   `$ONTOP_HOME/lib/*:$ONTOP_HOME/jdbc/*`，把驱动 JAR 挂到 `/opt/ontop/jdbc/` 即可，
+   `$ONTOP_HOME/lib/*:$ONTOP_HOME/jdbc/*`，把驱动 JAR 放到 `/opt/ontop/jdbc/` 即可，
    不必改镜像。驱动版本 42.7.15，取自 Maven Central。
+
+   本项目用 `Dockerfile` 多阶段构建在**构建期**完成这件事（仓库里不存二进制）：
+   抓取阶段用 alpine（ontop 基础镜像自带的 CA 根证书过旧，wget 验不过
+   Maven Central 的证书链，会报 `cannot verify repo1.maven.org's certificate`），
+   下载后用 `sha256sum -c` 校验，再 `COPY` 进 Ontop 镜像。
 
 2. **R2RML 的 `rr:columnName` 不被支持**：Ontop 5 内置的 optique 解析器会直接丢弃整个
    subjectMap，报 `A TriplesMap must have a SubjectMap`。只有 `rr:template` 可用。
